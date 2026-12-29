@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { phoneSchema } from '../../../utils/validation';
+import { optionalText, phoneSchema } from '../../../utils/validation';
 
 const required = (message: string, max = 200) =>
   z.string().trim().min(1, message).max(max, message);
@@ -26,6 +26,16 @@ export const placeOrderBodySchema = z.object({
   }),
   paymentMethod: z.literal('COD').default('COD'),
   expectedTotal: z.number().min(0),
+});
+
+export const requestReturnBodySchema = z.object({
+  itemId: z.string().cuid(),
+  qty: z.number().int().min(1).max(1000),
+  reason: z.enum(['DAMAGED', 'WRONG_ITEM', 'SIZE', 'NOT_AS_DESCRIBED', 'OTHER'], {
+    message: 'Choose a reason',
+  }),
+  details: optionalText(1000),
+  refundTo: optionalText(100),
 });
 
 export const orderNumberParamSchema = z.object({

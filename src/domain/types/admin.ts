@@ -113,11 +113,32 @@ export interface DailySales {
   sales: number;
 }
 
+export interface MonthlyTotals {
+  /** YYYY-MM in the store's time zone; orders count in the month they were placed. */
+  month: string;
+  orders: number;
+  /** With delivery charges and after coupons; cancelled orders are left out. */
+  sales: number;
+  /** The part of `sales` that has not been delivered yet. */
+  undelivered: number;
+  refunds: number;
+  /** What the pieces cost the store, less what it got back for returns. */
+  cost: number;
+  /** Order lines whose cost is not known, so `cost` is too low. */
+  itemsWithoutCost: number;
+}
+
+export interface MonthlyProfit extends MonthlyTotals {
+  profit: number;
+}
+
 export interface DashboardData {
   /** Sales and orders leave out cancelled orders. */
   today: { orders: number; sales: number };
   last30Days: { orders: number; sales: number };
   pendingOrders: number;
+  /** Returns waiting for an answer. */
+  openReturns: number;
   customers: number;
   daily: DailySales[];
   lowStock: Array<{

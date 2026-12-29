@@ -11,6 +11,7 @@ import {
   adminOrderNumberParamSchema,
   changeOrderStatusBodySchema,
   supplierOrderBodySchema,
+  trackingBodySchema,
 } from './dto';
 
 const docs = (summary: string) => ({
@@ -65,6 +66,31 @@ const adminOrdersController: FastifyPluginAsync = async (fastify) => {
         target: order.orderNumber,
         changes: changesBetween(before, { ...order, status: body.status }, ['status']),
       });
+      return reply.status(200).send({ status: 'success', data: order });
+    },
+  );
+
+  fastify.patch(
+    '/:orderNumber/tracking',
+    docs('Save the courier and tracking number the customer sees'),
+    async (request, reply) => {
+      const { orderNumber } = parseOrThrow(
+        adminOrderNumberParamSchema,
+        request.params,
+        'Invalid order number',
+      );
+      const body = parseOrThrow(trackingBodySchema, request.body, 'Please check the tracking');
+      const before = await fastify.di.adminOrderService.getByNumber(orderNumber);
+      const order = await fastify.di.adminOrderService.setTracking(orderNumber, body);
+      const changes = changesBetween(before, order, ['courier', 'trackingNumber', 'trackingUrl']);
+      if (changes.length) {
+        await logActivity(request, {
+          action: 'orders.tracking',
+          targetId: order.id,
+          target: orderNumber,
+          changes,
+        });
+      }
       return reply.status(200).send({ status: 'success', data: order });
     },
   );

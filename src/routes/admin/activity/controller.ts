@@ -16,8 +16,10 @@ const activityQuerySchema = z.object({
       'coupons',
       'banners',
       'orders',
+      'returns',
       'customers',
       'notifications',
+      'store',
       'team',
     ])
     .optional(),

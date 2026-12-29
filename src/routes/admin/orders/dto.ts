@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { optionalText, pageQuery } from '../../../utils/validation';
+import { optionalText, pageQuery, webLinkSchema } from '../../../utils/validation';
 
 const statusSchema = z.enum(['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED']);
 
@@ -14,6 +14,12 @@ export const adminOrderNumberParamSchema = z.object({
 });
 
 export const changeOrderStatusBodySchema = z.object({ status: statusSchema });
+
+export const trackingBodySchema = z.object({
+  courier: optionalText(60),
+  trackingNumber: optionalText(60),
+  trackingUrl: webLinkSchema.nullable(),
+});
 
 export const adminOrderItemParamSchema = adminOrderNumberParamSchema.extend({
   itemId: z.string().cuid(),

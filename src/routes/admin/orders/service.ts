@@ -9,7 +9,7 @@ import type { IProductRepository } from '../../../domain/repositories/IProductRe
 import type { IAdminOrderService } from '../../../domain/services/IAdminOrderService';
 import type { ICustomerMailer } from '../../../domain/services/ICustomerMailer';
 import type { AdminOrderEntity, Page } from '../../../domain/types/admin';
-import type { OrderStatus } from '../../../domain/types/order';
+import type { OrderStatus, TrackingData } from '../../../domain/types/order';
 import { ConflictError, NotFoundError } from '../../../utils/errors';
 import { NEXT_STATUSES, returnOrderStock } from '../../../utils/orderStatus';
 import { runTransaction } from '../../../utils/transaction';
@@ -57,6 +57,23 @@ export class AdminOrderService implements IAdminOrderService {
       throw new NotFoundError('Order item not found');
     }
     return this.getByNumber(orderNumber);
+  }
+
+  async setTracking(orderNumber: string, input: TrackingData): Promise<AdminOrderEntity> {
+    const before = await this.getByNumber(orderNumber);
+    await this.salesRepo.setTracking(orderNumber, input);
+    const order = await this.getByNumber(orderNumber);
+    const isNew = input.trackingNumber && input.trackingNumber !== before.trackingNumber;
+    if (isNew && order.status === 'SHIPPED') {
+      await this.notificationRepo.create({
+        userId: order.customer.id,
+        title: 'Follow your parcel',
+        body: `The tracking number of your order ${orderNumber} is ${input.trackingNumber}.`,
+        link: `/orders/${orderNumber}`,
+      });
+      this.mailer.orderUpdate(order.customer, order);
+    }
+    return order;
   }
 
   async changeStatus(orderNumber: string, to: OrderStatus): Promise<AdminOrderEntity> {

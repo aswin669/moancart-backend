@@ -3,8 +3,9 @@ import type {
   AdminOrderEntity,
   DailySales,
   DashboardData,
+  MonthlyTotals,
 } from '../types/admin';
-import type { OrderStatus } from '../types/order';
+import type { OrderStatus, TrackingData } from '../types/order';
 
 export interface AdminOrderFilter {
   /** Order number, or the customer's name, email or phone. */
@@ -35,6 +36,7 @@ export interface IAdminSalesRepository {
     itemId: string,
     data: SupplierOrderData,
   ): Promise<boolean>;
+  setTracking(orderNumber: string, data: TrackingData): Promise<void>;
   findOrderByNumber(orderNumber: string): Promise<AdminOrderEntity | null>;
   findCustomers(
     filter: AdminCustomerFilter,
@@ -48,5 +50,7 @@ export interface IAdminSalesRepository {
   ): Promise<AdminCustomerEntity | null>;
   /** One entry per day, oldest first, ending today; days without orders are 0. */
   dailySales(days: number, timeZone: string): Promise<DailySales[]>;
+  /** One entry per month, newest first; months without orders are 0. */
+  monthlyTotals(months: number, timeZone: string): Promise<MonthlyTotals[]>;
   findLowStock(take: number): Promise<DashboardData['lowStock']>;
 }

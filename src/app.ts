@@ -25,7 +25,10 @@ import adminDashboardRoutes from './routes/admin/dashboard';
 import adminNotificationsRoutes from './routes/admin/notifications';
 import adminOrdersRoutes from './routes/admin/orders';
 import adminProductsRoutes from './routes/admin/products';
+import adminReportsRoutes from './routes/admin/reports';
+import adminReturnsRoutes from './routes/admin/returns';
 import adminReviewsRoutes from './routes/admin/reviews';
+import adminStoreRoutes from './routes/admin/store';
 import adminTeamRoutes from './routes/admin/team';
 import adminUploadRoutes from './routes/admin/upload';
 import storefrontAuthRoutes from './routes/storefront/auth';
@@ -36,6 +39,7 @@ import storefrontNotificationRoutes from './routes/storefront/notifications';
 import storefrontOrderRoutes from './routes/storefront/orders';
 import storefrontProductRoutes from './routes/storefront/products';
 import storefrontReviewRoutes from './routes/storefront/reviews';
+import storefrontStoreRoutes from './routes/storefront/store';
 import storefrontWishlistRoutes from './routes/storefront/wishlist';
 import { mailServiceFromEnv } from './services/SmtpMailService';
 import { AppError } from './utils/errors';
@@ -192,6 +196,7 @@ export async function buildApp(
   await fastify.register(storefrontWishlistRoutes, { prefix: '/api/wishlist' });
   await fastify.register(storefrontOrderRoutes, { prefix: '/api/orders' });
   await fastify.register(storefrontNotificationRoutes, { prefix: '/api/notifications' });
+  await fastify.register(storefrontStoreRoutes, { prefix: '/api/store' });
 
   await fastify.register(adminActivityRoutes, { prefix: '/api/admin/activity' });
   await fastify.register(adminTeamRoutes, { prefix: '/api/admin/team' });
@@ -204,6 +209,9 @@ export async function buildApp(
   await fastify.register(adminNotificationsRoutes, { prefix: '/api/admin/notifications' });
   await fastify.register(adminOrdersRoutes, { prefix: '/api/admin/orders' });
   await fastify.register(adminProductsRoutes, { prefix: '/api/admin/products' });
+  await fastify.register(adminReportsRoutes, { prefix: '/api/admin/reports' });
+  await fastify.register(adminReturnsRoutes, { prefix: '/api/admin/returns' });
+  await fastify.register(adminStoreRoutes, { prefix: '/api/admin/store' });
   await fastify.register(adminReviewsRoutes, { prefix: '/api/admin/reviews' });
   await fastify.register(adminUploadRoutes, { prefix: '/api/admin/upload' });
 

@@ -4,14 +4,17 @@ import type { ICartRepository } from '../../../domain/repositories/ICartReposito
 import type { INotificationRepository } from '../../../domain/repositories/INotificationRepository';
 import type { IOrderRepository } from '../../../domain/repositories/IOrderRepository';
 import type { IProductRepository } from '../../../domain/repositories/IProductRepository';
+import type { IReturnRepository } from '../../../domain/repositories/IReturnRepository';
+import type { IStoreSettingsRepository } from '../../../domain/repositories/IStoreSettingsRepository';
 import type { IUserRepository } from '../../../domain/repositories/IUserRepository';
 import type { ICustomerMailer } from '../../../domain/services/ICustomerMailer';
 import type {
   IOrderService,
   PlaceOrderInput,
+  RequestReturnInput,
 } from '../../../domain/services/IOrderService';
 import type { CartIdentity } from '../../../domain/types/cart';
-import type { OrderEntity } from '../../../domain/types/order';
+import type { OrderDetailEntity, OrderEntity } from '../../../domain/types/order';
 import {
   BadRequestError,
   ConflictError,
@@ -19,6 +22,7 @@ import {
   PriceChangedError,
 } from '../../../utils/errors';
 import { returnOrderStock } from '../../../utils/orderStatus';
+import { returnDeadline } from '../../../utils/returnStatus';
 import { runTransaction } from '../../../utils/transaction';
 
 // No 0/O or 1/I: customers read these out over the phone.
@@ -37,6 +41,8 @@ export class OrderService implements IOrderService {
     private readonly notificationRepo: INotificationRepository,
     private readonly userRepo: IUserRepository,
     private readonly mailer: ICustomerMailer,
+    private readonly returnRepo: IReturnRepository,
+    private readonly settingsRepo: IStoreSettingsRepository,
   ) {}
 
   async place(userId: string, input: PlaceOrderInput): Promise<OrderEntity> {
@@ -111,13 +117,21 @@ export class OrderService implements IOrderService {
     return this.orderRepo.findByUser(userId);
   }
 
-  async getByNumber(userId: string, orderNumber: string): Promise<OrderEntity> {
-    const order = await this.orderRepo.findByNumber(userId, orderNumber);
+  async getByNumber(userId: string, orderNumber: string): Promise<OrderDetailEntity> {
+    const [order, settings] = await Promise.all([
+      this.orderRepo.findByNumber(userId, orderNumber),
+      this.settingsRepo.find(),
+    ]);
     if (!order) throw new NotFoundError('Order not found');
-    return order;
+    // Without the store's details there are no return terms to go by.
+    const returnUntil =
+      settings && order.status === 'DELIVERED' && order.deliveredAt
+        ? returnDeadline(order.deliveredAt, settings.returnDays)
+        : null;
+    return { ...order, returnUntil, canReturn: returnUntil !== null && returnUntil > new Date() };
   }
 
-  async cancel(userId: string, orderNumber: string): Promise<OrderEntity> {
+  async cancel(userId: string, orderNumber: string): Promise<OrderDetailEntity> {
     const order = await this.getByNumber(userId, orderNumber);
     await runTransaction(async (tx) => {
       const changed = await this.orderRepo.changeStatus(
@@ -142,6 +156,25 @@ export class OrderService implements IOrderService {
     const cancelled = await this.getByNumber(userId, orderNumber);
     await this.emailCustomer(userId, cancelled);
     return cancelled;
+  }
+
+async requestReturn(
+    userId: string,
+    orderNumber: string,
+    { itemId, ...input }: RequestReturnInput,
+  ): Promise<OrderDetailEntity> {
+    const order = await this.getByNumber(userId, orderNumber);
+    const item = order.items.find((i) => i.id === itemId);
+    if (!item) throw new NotFoundError('This item is not part of the order');
+    if (item.return) throw new ConflictError('A return was already asked for this item');
+    if (!order.canReturn) throw new ConflictError('This order can no longer be returned');
+    if (input.qty > item.qty) {
+      throw new BadRequestError(`You ordered ${item.qty} of this item`);
+    }
+    if (!(await this.returnRepo.create({ orderItemId: itemId, ...input }))) {
+      throw new ConflictError('A return was already asked for this item');
+    }
+    return this.getByNumber(userId, orderNumber);
   }
 
   private async emailCustomer(userId: string, order: OrderEntity): Promise<void> {

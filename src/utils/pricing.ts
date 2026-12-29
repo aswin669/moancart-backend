@@ -9,8 +9,14 @@ export function discountPercent(price: number, oldPrice: number | null): number 
   return Math.round(((oldPrice - price) / oldPrice) * 100) || null;
 }
 
+export function shippingTerms(): { shippingFee: number; freeShippingMin: number } {
+  return {
+    shippingFee: Number(process.env.SHIPPING_FEE ?? 0),
+    freeShippingMin: Number(process.env.FREE_SHIPPING_MIN ?? 0),
+  };
+}
+
 export function shippingFeeFor(subtotal: number): number {
-  const fee = Number(process.env.SHIPPING_FEE ?? 0);
-  const freeFrom = Number(process.env.FREE_SHIPPING_MIN ?? 0);
-  return subtotal === 0 || subtotal >= freeFrom ? 0 : fee;
+  const { shippingFee, freeShippingMin } = shippingTerms();
+  return subtotal === 0 || subtotal >= freeShippingMin ? 0 : shippingFee;
 }

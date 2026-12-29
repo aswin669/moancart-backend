@@ -37,7 +37,9 @@ Running the seed again resets the demo products (prices and stock included).
 | `/api/cart/*` | Guest (`x-cart-id`) or customer cart, `merge` after sign-in, `coupon` |
 | `/api/wishlist`, `/api/wishlist/toggle` | Wishlist |
 | `/api/orders`, `/:orderNumber`, `/:orderNumber/cancel` | Cash on delivery orders |
+| `/api/orders/:orderNumber/returns` | Ask to return an item of a delivered order |
 | `/api/notifications` | Messages |
+| `/api/store` | Contact details, delivery charge and return terms; `null` until filled in |
 
 Admins only (`/api/admin/...`):
 
@@ -49,15 +51,21 @@ Admins only (`/api/admin/...`):
 | `coupons` | Codes for a percentage or an amount off, with limits and dates |
 | `reviews`, `reviews/:id` | Look through reviews, hide them or show them again |
 | `orders`, `orders/:orderNumber/status` | Orders and their next step; cancelling returns the stock |
+| `orders/:orderNumber/tracking` | Courier, tracking number and link the customer sees |
+| `returns`, `returns/:id` | Accept, refuse or complete a return; completing notes the refund and can restock |
+| `reports/profit` | Sales, refunds, cost and profit of each month |
+| `store` | Business name, address, contact, return and refund days |
 | `customers`, `customers/:id/status` | Customers, block and unblock |
 | `notifications` | Messages for everyone |
 | `team` | Owners only: add people, change roles, switch off, new password |
 | `activity` | Owners only: who did what, and when |
 | `upload`, `upload/video` | JPG, PNG or WebP picture up to 5 MB; MP4 or WebM video up to 50 MB |
 
-Roles: `OWNER` (everything), `MANAGER` (all but team and activity), `ORDERS` (orders, looking at customers), `CATALOG` (products, categories, reviews, banners, coupons, messages). What each may do is in `src/utils/permissions.ts`. `pnpm admin:create` makes an owner.
+Roles: `OWNER` (everything), `MANAGER` (all but team and activity), `ORDERS` (orders, returns, looking at customers), `CATALOG` (products, categories, reviews, banners, coupons, messages). What each may do is in `src/utils/permissions.ts`. `pnpm admin:create` makes an owner.
 
 Products bought elsewhere when a customer orders (reselling, for example from Meesho) can have a `supplierUrl` and a `costPrice`. The order keeps the cost and the number of the order placed with the supplier (`orders/:orderNumber/items/:itemId/supplier`). Only admins get these fields. Nothing is ordered automatically.
+
+Returns can be asked for once `store` is filled in, within its `returnDays` after delivery, once per order line. Refunds are paid by hand: the API only notes them. In the profit report an order counts in the month it was placed, refunds included; cancelled orders are left out.
 
 A product with sizes has a stock for each size (`product_sizes`); `products.stock` is always their sum. A coupon counts as used while its order is not cancelled, so cancelling gives it back.
 

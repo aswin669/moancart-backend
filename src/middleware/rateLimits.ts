@@ -26,6 +26,7 @@ export const LIMITS = {
   /** Stops guessing codes. */
   coupon: limit(20, '10 minutes'),
   review: limit(20, '10 minutes'),
+  returns: limit(20, '10 minutes'),
 } as const;
 
 function bodyEmail(request: FastifyRequest): string {

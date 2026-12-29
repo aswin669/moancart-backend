@@ -12,6 +12,8 @@ import type { IAdminCustomerService } from '../domain/services/IAdminCustomerSer
 import type { IAdminDashboardService } from '../domain/services/IAdminDashboardService';
 import type { IAdminOrderService } from '../domain/services/IAdminOrderService';
 import type { IAdminProductService } from '../domain/services/IAdminProductService';
+import type { IAdminReportService } from '../domain/services/IAdminReportService';
+import type { IAdminReturnService } from '../domain/services/IAdminReturnService';
 import type { IAdminReviewService } from '../domain/services/IAdminReviewService';
 import type { IAdminTeamService } from '../domain/services/IAdminTeamService';
 import type { ICartService } from '../domain/services/ICartService';
@@ -21,6 +23,7 @@ import type { IMailService } from '../domain/services/IMailService';
 import type { INotificationService } from '../domain/services/INotificationService';
 import type { IOrderService } from '../domain/services/IOrderService';
 import type { IReviewService } from '../domain/services/IReviewService';
+import type { IStoreService } from '../domain/services/IStoreService';
 import type { IStorefrontCategoryService } from '../domain/services/IStorefrontCategoryService';
 import type { IStorefrontHomeService } from '../domain/services/IStorefrontHomeService';
 import type { IStorefrontProductService } from '../domain/services/IStorefrontProductService';
@@ -34,6 +37,8 @@ import { AdminCustomerService } from '../routes/admin/customers/service';
 import { AdminDashboardService } from '../routes/admin/dashboard/service';
 import { AdminOrderService } from '../routes/admin/orders/service';
 import { AdminProductService } from '../routes/admin/products/service';
+import { AdminReportService } from '../routes/admin/reports/service';
+import { AdminReturnService } from '../routes/admin/returns/service';
 import { AdminReviewService } from '../routes/admin/reviews/service';
 import { AdminTeamService } from '../routes/admin/team/service';
 import { CustomerAuthService } from '../routes/storefront/auth/service';
@@ -44,6 +49,7 @@ import { NotificationService } from '../routes/storefront/notifications/service'
 import { OrderService } from '../routes/storefront/orders/service';
 import { StorefrontProductService } from '../routes/storefront/products/service';
 import { ReviewService } from '../routes/storefront/reviews/service';
+import { StoreService } from '../routes/storefront/store/service';
 import { WishlistService } from '../routes/storefront/wishlist/service';
 import { CloudinaryMediaStorageService } from '../services/CloudinaryMediaStorageService';
 import { CustomerMailer } from '../services/CustomerMailer';
@@ -63,7 +69,9 @@ import { OrderRepository } from './repositories/order';
 import { PasswordResetTokenRepository } from './repositories/passwordResetToken';
 import { ProductRepository } from './repositories/product';
 import { RefreshTokenRepository } from './repositories/refreshToken';
+import { ReturnRepository } from './repositories/return';
 import { ReviewRepository } from './repositories/review';
+import { StoreSettingsRepository } from './repositories/storeSettings';
 import { UserRepository } from './repositories/user';
 import { WishlistRepository } from './repositories/wishlist';
 
@@ -83,6 +91,7 @@ export interface DiContainer {
   orderService: IOrderService;
   notificationService: INotificationService;
   reviewService: IReviewService;
+  storeService: IStoreService;
   adminAuthService: IAdminAuthService;
   adminBannerService: IAdminBannerService;
   adminCategoryService: IAdminCategoryService;
@@ -91,6 +100,8 @@ export interface DiContainer {
   adminDashboardService: IAdminDashboardService;
   adminOrderService: IAdminOrderService;
   adminProductService: IAdminProductService;
+  adminReportService: IAdminReportService;
+  adminReturnService: IAdminReturnService;
   adminReviewService: IAdminReviewService;
   adminTeamService: IAdminTeamService;
   mediaStorageService: IMediaStorageService;
@@ -127,6 +138,8 @@ export function registerDi(
   const productRepo = new ProductRepository();
   const couponRepo = new CouponRepository();
   const reviewRepo = new ReviewRepository();
+  const returnRepo = new ReturnRepository();
+  const storeSettingsRepo = new StoreSettingsRepository();
   const bannerRepo = new BannerRepository();
   const cartRepo = new CartRepository();
   const wishlistRepo = new WishlistRepository();
@@ -146,6 +159,8 @@ export function registerDi(
       currency: storeCurrency(),
     },
   );
+
+  const timeZone = process.env.STORE_TIMEZONE || 'Asia/Kolkata';
 
   const signJwt = (payload: JwtPayload) =>
     fastify.jwt.sign(payload, { expiresIn: ACCESS_TOKEN_EXPIRY });
@@ -174,9 +189,12 @@ export function registerDi(
       notificationRepo,
       userRepo,
       mailer,
+      returnRepo,
+      storeSettingsRepo,
     ),
     notificationService: new NotificationService(notificationRepo),
     reviewService: new ReviewService(reviewRepo, productRepo),
+    storeService: new StoreService(storeSettingsRepo),
     adminAuthService: new AdminAuthService(
       adminUserRepo,
       adminRefreshTokenRepo,
@@ -186,10 +204,7 @@ export function registerDi(
     adminCategoryService: new AdminCategoryService(adminCatalogRepo),
     adminCouponService: new AdminCouponService(couponRepo),
     adminCustomerService: new AdminCustomerService(adminSalesRepo),
-    adminDashboardService: new AdminDashboardService(
-      adminSalesRepo,
-      process.env.STORE_TIMEZONE || 'Asia/Kolkata',
-    ),
+    adminDashboardService: new AdminDashboardService(adminSalesRepo, returnRepo, timeZone),
     adminOrderService: new AdminOrderService(
       adminSalesRepo,
       orderRepo,
@@ -198,6 +213,13 @@ export function registerDi(
       mailer,
     ),
     adminProductService: new AdminProductService(adminCatalogRepo),
+    adminReportService: new AdminReportService(adminSalesRepo, timeZone),
+    adminReturnService: new AdminReturnService(
+      returnRepo,
+      productRepo,
+      notificationRepo,
+      mailer,
+    ),
     adminReviewService: new AdminReviewService(reviewRepo),
     adminTeamService: new AdminTeamService(adminUserRepo, adminRefreshTokenRepo),
     mediaStorageService: mediaStorage(options.uploadDir),

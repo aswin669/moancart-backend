@@ -6,6 +6,7 @@ export type PermissionArea =
   | 'customers'
   | 'catalog'
   | 'marketing'
+  | 'store'
   | 'team'
   | 'activity';
 
@@ -21,6 +22,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, Permission[]> = {
     ...both('customers'),
     ...both('catalog'),
     ...both('marketing'),
+    ...both('store'),
     ...both('team'),
     'activity.read',
   ],
@@ -30,6 +32,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, Permission[]> = {
     ...both('customers'),
     ...both('catalog'),
     ...both('marketing'),
+    ...both('store'),
   ],
   ORDERS: [...both('orders'), 'customers.read'],
   CATALOG: [...both('catalog'), ...both('marketing')],

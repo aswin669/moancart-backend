@@ -70,6 +70,13 @@ export const optionalText = (max: number) =>
     .nullable()
     .transform((v) => v || null);
 
+/** A whole address on another website. */
+export const webLinkSchema = z
+  .string()
+  .trim()
+  .max(1000, 'This link is too long')
+  .regex(/^https?:\/\/[^\s/]+\.\S+$/i, 'Paste the whole link, starting with https://');
+
 export const idParamSchema = z.object({ id: z.string().cuid() });
 
 export const pageQuery = {

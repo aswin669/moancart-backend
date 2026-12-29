@@ -1,3 +1,5 @@
+import type { ItemReturnEntity } from './return';
+
 export type OrderStatus =
   | 'PENDING'
   | 'CONFIRMED'
@@ -25,9 +27,17 @@ export interface OrderItemEntity {
   size: string | null;
   unitPrice: number;
   qty: number;
+  return: ItemReturnEntity | null;
 }
 
-export interface OrderEntity {
+/** The parcel, once it is with a courier. */
+export interface TrackingData {
+  courier: string | null;
+  trackingNumber: string | null;
+  trackingUrl: string | null;
+}
+
+export interface OrderEntity extends TrackingData {
   id: string;
   orderNumber: string;
   status: OrderStatus;
@@ -40,4 +50,10 @@ export interface OrderEntity {
   address: ShippingAddress;
   items: OrderItemEntity[];
   createdAt: Date;
+  deliveredAt: Date | null;
+}
+
+export interface OrderDetailEntity extends OrderEntity {
+  canReturn: boolean;
+  returnUntil: Date | null;
 }

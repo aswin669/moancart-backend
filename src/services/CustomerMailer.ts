@@ -1,5 +1,6 @@
 import type {
   ICustomerMailer,
+  MailContent,
   MailRecipient,
 } from '../domain/services/ICustomerMailer';
 import type { IMailService } from '../domain/services/IMailService';
@@ -71,19 +72,26 @@ export class CustomerMailer implements ICustomerMailer {
           : []),
         ['Delivery', order.shippingFee ? this.money(order.shippingFee) : 'Free'],
         ['Total, cash on delivery', this.money(order.total)],
+        ...(order.status === 'SHIPPED' && order.trackingNumber
+          ? [
+              [
+                'Tracking number',
+                [order.courier, order.trackingNumber].filter(Boolean).join(' '),
+              ] as [string, string],
+            ]
+          : []),
       ],
       button: { label: 'See your order', path: `/orders/${order.orderNumber}` },
     });
   }
 
+  message(to: MailRecipient, content: MailContent): void {
+    this.send(to, content);
+  }
+
   private send(
     to: MailRecipient,
-    content: {
-      subject: string;
-      text: string;
-      rows?: Array<[string, string]>;
-      button: { label: string; path: string };
-    },
+    content: MailContent & { rows?: Array<[string, string]> },
   ): void {
     if (!this.mail) return;
     const { subject, button, rows = [] } = content;

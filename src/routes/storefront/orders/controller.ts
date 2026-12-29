@@ -3,7 +3,11 @@ import type { FastifyPluginAsync } from 'fastify';
 import { currentUserId, requireAuth } from '../../../middleware/auth';
 import { LIMITS } from '../../../middleware/rateLimits';
 import { parseOrThrow } from '../../../utils/validation';
-import { orderNumberParamSchema, placeOrderBodySchema } from './dto';
+import {
+  orderNumberParamSchema,
+  placeOrderBodySchema,
+  requestReturnBodySchema,
+} from './dto';
 
 const storefrontOrdersController: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('preHandler', requireAuth);
@@ -88,6 +92,36 @@ const storefrontOrdersController: FastifyPluginAsync = async (fastify) => {
         params.orderNumber,
       );
       return reply.status(200).send({ status: 'success', data: order });
+    },
+  );
+
+  fastify.post(
+    '/:orderNumber/returns',
+    {
+      config: LIMITS.returns,
+      schema: {
+        tags: ['Storefront Orders'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Ask to return an item of a delivered order',
+      },
+    },
+    async (request, reply) => {
+      const params = parseOrThrow(
+        orderNumberParamSchema,
+        request.params,
+        'Invalid order number',
+      );
+      const body = parseOrThrow(
+        requestReturnBodySchema,
+        request.body,
+        'Please check your return',
+      );
+      const order = await fastify.di.orderService.requestReturn(
+        currentUserId(request),
+        params.orderNumber,
+        body,
+      );
+      return reply.status(201).send({ status: 'success', data: order });
     },
   );
 };

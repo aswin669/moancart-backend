@@ -11,14 +11,21 @@ import type {
   AdminOrderEntity,
   DailySales,
   DashboardData,
+  MonthlyTotals,
 } from '../../domain/types/admin';
+import type { TrackingData } from '../../domain/types/order';
 import { NEXT_STATUSES } from '../../utils/orderStatus';
 import { prisma } from '../prisma';
 import { RUNNING_LOW } from './adminCatalog';
 import { mapOrder } from './order';
 
 const WITH_CUSTOMER = {
-  items: { include: { product: { select: { supplierUrl: true, costPrice: true } } } },
+  items: {
+    include: {
+      returnRequest: true,
+      product: { select: { supplierUrl: true, costPrice: true } },
+    },
+  },
   user: { select: { id: true, name: true, email: true } },
 } satisfies Prisma.OrderInclude;
 
@@ -119,6 +126,10 @@ export class AdminSalesRepository implements IAdminSalesRepository {
     return count === 1;
   }
 
+  async setTracking(orderNumber: string, data: TrackingData): Promise<void> {
+    await prisma.order.update({ where: { orderNumber }, data });
+  }
+
   async findCustomers(
     filter: AdminCustomerFilter,
     options: { skip: number; take: number },
@@ -165,6 +176,52 @@ export class AdminSalesRepository implements IAdminSalesRepository {
       GROUP BY d.day
       ORDER BY d.day`;
     return rows.map((row) => ({ ...row, sales: Number(row.sales) }));
+  }
+
+  async monthlyTotals(months: number, timeZone: string): Promise<MonthlyTotals[]> {
+    // Everything belongs to the month of the order, also refunds paid later.
+    const rows = await prisma.$queryRaw<
+      Array<Record<Exclude<keyof MonthlyTotals, 'month'>, Prisma.Decimal | number> & { month: string }>
+    >`
+      WITH items AS (
+        SELECT i."orderId",
+               SUM(i.qty * COALESCE(i."costPrice", p."costPrice", 0)) AS cost,
+               SUM(COALESCE(r."costRecovered", 0)) AS recovered,
+               SUM(COALESCE(r."refundAmount", 0)) AS refunds,
+               COUNT(*) FILTER (WHERE COALESCE(i."costPrice", p."costPrice") IS NULL) AS "noCost"
+        FROM order_items i
+        LEFT JOIN products p ON p.id = i."productId"
+        LEFT JOIN return_requests r ON r."orderItemId" = i.id
+        GROUP BY i."orderId"
+      )
+      SELECT to_char(m.month, 'YYYY-MM') AS month,
+             COUNT(o.id)::int AS orders,
+             COALESCE(SUM(o.total), 0) AS sales,
+             COALESCE(SUM(o.total) FILTER (WHERE o.status <> 'DELIVERED'), 0) AS undelivered,
+             COALESCE(SUM(i.refunds), 0) AS refunds,
+             COALESCE(SUM(i.cost - i.recovered), 0) AS cost,
+             COALESCE(SUM(i."noCost"), 0)::int AS "itemsWithoutCost"
+      FROM generate_series(
+             date_trunc('month', now() AT TIME ZONE ${timeZone}) - make_interval(months => ${months - 1}::int),
+             date_trunc('month', now() AT TIME ZONE ${timeZone}),
+             interval '1 month'
+           ) AS m(month)
+      LEFT JOIN orders o
+        ON o.status <> 'CANCELLED'
+       AND o."createdAt" >= (m.month AT TIME ZONE ${timeZone}) AT TIME ZONE 'UTC'
+       AND o."createdAt" < ((m.month + interval '1 month') AT TIME ZONE ${timeZone}) AT TIME ZONE 'UTC'
+      LEFT JOIN items i ON i."orderId" = o.id
+      GROUP BY m.month
+      ORDER BY m.month DESC`;
+    return rows.map((row) => ({
+      month: row.month,
+      orders: Number(row.orders),
+      sales: Number(row.sales),
+      undelivered: Number(row.undelivered),
+      refunds: Number(row.refunds),
+      cost: Number(row.cost),
+      itemsWithoutCost: Number(row.itemsWithoutCost),
+    }));
   }
 
   async findLowStock(take: number): Promise<DashboardData['lowStock']> {

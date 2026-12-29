@@ -7,8 +7,11 @@ import type {
 import type { OrderEntity, OrderStatus } from '../../domain/types/order';
 import type { PrismaTransactionClient } from '../../utils/transaction';
 import { prisma } from '../prisma';
+import { mapItemReturn } from './return';
 
-export const WITH_ITEMS = { items: true } satisfies Prisma.OrderInclude;
+export const WITH_ITEMS = {
+  items: { include: { returnRequest: true } },
+} satisfies Prisma.OrderInclude;
 
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof WITH_ITEMS }>;
 
@@ -42,8 +45,13 @@ export function mapOrder(row: OrderRow): OrderEntity {
       size: item.size,
       unitPrice: item.unitPrice.toNumber(),
       qty: item.qty,
+      return: item.returnRequest && mapItemReturn(item.returnRequest),
     })),
+    courier: row.courier,
+    trackingNumber: row.trackingNumber,
+    trackingUrl: row.trackingUrl,
     createdAt: row.createdAt,
+    deliveredAt: row.deliveredAt,
   };
 }
 
@@ -102,7 +110,7 @@ export class OrderRepository implements IOrderRepository {
   ): Promise<boolean> {
     const { count } = await tx.order.updateMany({
       where: { id, status: { in: from } },
-      data: { status: to },
+      data: { status: to, ...(to === 'DELIVERED' ? { deliveredAt: new Date() } : {}) },
     });
     return count === 1;
   }

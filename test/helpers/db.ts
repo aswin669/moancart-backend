@@ -11,6 +11,7 @@ export async function resetDatabase(): Promise<void> {
   await prisma.refreshToken.deleteMany();
   await prisma.coupon.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.storeSettings.deleteMany();
   await prisma.banner.deleteMany();
   await prisma.product.deleteMany();
   await prisma.category.deleteMany();

@@ -34,11 +34,23 @@ describe('Admin team, roles and activity', () => {
     const id = (await createCategory()).id;
     // One address for looking and one for changing in each area.
     const areas: Record<string, Array<[Method, string]>> = {
-      dashboard: [['get', '/dashboard']],
-      ordersRead: [['get', '/orders']],
+      dashboard: [
+        ['get', '/dashboard'],
+        ['get', '/reports/profit'],
+      ],
+      store: [
+        ['get', '/store'],
+        ['patch', '/store'],
+      ],
+      ordersRead: [
+        ['get', '/orders'],
+        ['get', '/returns'],
+      ],
       ordersWrite: [
         ['patch', '/orders/X/status'],
         ['patch', `/orders/X/items/${id}/supplier`],
+        ['patch', '/orders/X/tracking'],
+        ['patch', `/returns/${id}`],
       ],
       customersRead: [['get', '/customers']],
       customersWrite: [['patch', `/customers/${id}/status`]],
