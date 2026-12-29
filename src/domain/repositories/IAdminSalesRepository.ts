@@ -17,12 +17,24 @@ export interface AdminCustomerFilter {
   status?: 'ACTIVE' | 'BLOCKED';
 }
 
+/** The order placed with the supplier for one item. */
+export interface SupplierOrderData {
+  supplierOrderNumber: string | null;
+  costPrice: number | null;
+}
+
 export interface IAdminSalesRepository {
   findOrders(
     filter: AdminOrderFilter,
     options: { skip: number; take: number },
   ): Promise<AdminOrderEntity[]>;
   countOrders(filter: AdminOrderFilter): Promise<number>;
+  /** False when the order has no such item. */
+  setSupplierOrder(
+    orderNumber: string,
+    itemId: string,
+    data: SupplierOrderData,
+  ): Promise<boolean>;
   findOrderByNumber(orderNumber: string): Promise<AdminOrderEntity | null>;
   findCustomers(
     filter: AdminCustomerFilter,

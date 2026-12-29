@@ -57,6 +57,8 @@ Admins only (`/api/admin/...`):
 
 Roles: `OWNER` (everything), `MANAGER` (all but team and activity), `ORDERS` (orders, looking at customers), `CATALOG` (products, categories, reviews, banners, coupons, messages). What each may do is in `src/utils/permissions.ts`. `pnpm admin:create` makes an owner.
 
+Products bought elsewhere when a customer orders (reselling, for example from Meesho) can have a `supplierUrl` and a `costPrice`. The order keeps the cost and the number of the order placed with the supplier (`orders/:orderNumber/items/:itemId/supplier`). Only admins get these fields. Nothing is ordered automatically.
+
 A product with sizes has a stock for each size (`product_sizes`); `products.stock` is always their sum. A coupon counts as used while its order is not cancelled, so cancelling gives it back.
 
 ## Structure

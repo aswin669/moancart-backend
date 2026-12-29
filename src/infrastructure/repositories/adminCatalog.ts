@@ -34,7 +34,12 @@ const sizeRows = (sizes: ProductSizeEntity[]) =>
   sizes.map(({ name, stock }, position) => ({ size: name, stock, position }));
 
 function mapAdminProduct(row: ProductRow): AdminProductEntity {
-  return { ...mapProduct(row), status: row.status };
+  return {
+    ...mapProduct(row),
+    status: row.status,
+    supplierUrl: row.supplierUrl,
+    costPrice: row.costPrice?.toNumber() ?? null,
+  };
 }
 
 function mapCategory(row: CategoryRow): AdminCategoryEntity {

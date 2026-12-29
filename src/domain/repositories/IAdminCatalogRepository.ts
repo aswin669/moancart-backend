@@ -30,6 +30,8 @@ export interface ProductData {
   video: string | null;
   specs: Record<string, string>;
   sizes: ProductSizeEntity[];
+  supplierUrl: string | null;
+  costPrice: number | null;
 }
 
 /** The stock a form was opened with. */

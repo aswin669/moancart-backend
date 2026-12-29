@@ -4,6 +4,7 @@ import type {
   AdminCustomerFilter,
   AdminOrderFilter,
   IAdminSalesRepository,
+  SupplierOrderData,
 } from '../../domain/repositories/IAdminSalesRepository';
 import type {
   AdminCustomerEntity,
@@ -14,10 +15,10 @@ import type {
 import { NEXT_STATUSES } from '../../utils/orderStatus';
 import { prisma } from '../prisma';
 import { RUNNING_LOW } from './adminCatalog';
-import { mapOrder, WITH_ITEMS } from './order';
+import { mapOrder } from './order';
 
 const WITH_CUSTOMER = {
-  ...WITH_ITEMS,
+  items: { include: { product: { select: { supplierUrl: true, costPrice: true } } } },
   user: { select: { id: true, name: true, email: true } },
 } satisfies Prisma.OrderInclude;
 
@@ -38,8 +39,18 @@ const CUSTOMER_FIELDS = {
 type CustomerRow = Prisma.UserGetPayload<{ select: typeof CUSTOMER_FIELDS }>;
 
 function mapAdminOrder(row: AdminOrderRow): AdminOrderEntity {
+  const order = mapOrder(row);
   return {
-    ...mapOrder(row),
+    ...order,
+    items: order.items.map((item, index) => {
+      const { product, costPrice, supplierOrderNumber } = row.items[index];
+      return {
+        ...item,
+        supplierUrl: product?.supplierUrl ?? null,
+        costPrice: (costPrice ?? product?.costPrice)?.toNumber() ?? null,
+        supplierOrderNumber,
+      };
+    }),
     customer: row.user,
     nextStatuses: NEXT_STATUSES[row.status],
   };
@@ -94,6 +105,18 @@ export class AdminSalesRepository implements IAdminSalesRepository {
       include: WITH_CUSTOMER,
     });
     return row ? mapAdminOrder(row) : null;
+  }
+
+  async setSupplierOrder(
+    orderNumber: string,
+    itemId: string,
+    data: SupplierOrderData,
+  ): Promise<boolean> {
+    const { count } = await prisma.orderItem.updateMany({
+      where: { id: itemId, order: { orderNumber } },
+      data,
+    });
+    return count === 1;
   }
 
   async findCustomers(

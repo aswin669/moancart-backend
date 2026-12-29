@@ -27,6 +27,8 @@ const LOGGED_FIELDS = [
   'video',
   'specs',
   'sizes',
+  'supplierUrl',
+  'costPrice',
 ] as const;
 
 /** As it is written in the activity log. */

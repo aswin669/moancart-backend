@@ -103,6 +103,7 @@ describe('Admin', () => {
       ['get', '/orders'],
       ['get', '/orders/X'],
       ['patch', '/orders/X/status'],
+      ['patch', `/orders/X/items/${id}/supplier`],
       ['get', '/customers'],
       ['patch', `/customers/${id}/status`],
       ['get', '/notifications'],
@@ -331,6 +332,48 @@ describe('Admin', () => {
     const found = await get(`/orders?search=${order.orderNumber.toLowerCase()}&status=DELIVERED`);
     expect(found.body.meta.total).toBe(1);
     await get('/orders/NOPE').expect(404);
+  });
+
+  it('reselling: cost and supplier order are kept for staff, never shown to customers', async () => {
+    const supplierUrl = 'https://www.meesho.com/s/p/secret-link';
+    await post('/products', newProduct({ supplierUrl: 'javascript:alert(1)' })).expect(400);
+    const product = (
+      await post('/products', newProduct({ price: 100, supplierUrl, costPrice: 61.5 })).expect(201)
+    ).body.data;
+    expect(product).toMatchObject({ supplierUrl, costPrice: 61.5 });
+
+    const { auth, order } = await placeOrder(product.id, 2);
+    await patch(`/products/${product.id}`, { costPrice: 70 }).expect(200);
+    const before = (await get(`/orders/${order.orderNumber}`).expect(200)).body.data;
+    expect(before.items[0]).toMatchObject({ supplierUrl, costPrice: 61.5, supplierOrderNumber: null });
+
+    const url = `/orders/${order.orderNumber}/items/${order.items[0].id}/supplier`;
+    const noted = await patch(url, { supplierOrderNumber: ' 12345_1 ', costPrice: 65 }).expect(200);
+    expect(noted.body.data.items[0]).toMatchObject({ supplierOrderNumber: '12345_1', costPrice: 65 });
+    const other = (await placeOrder(product.id, 1)).order;
+    await patch(`/orders/${other.orderNumber}/items/${order.items[0].id}/supplier`, {
+      supplierOrderNumber: 'X',
+      costPrice: null,
+    }).expect(404);
+    const log = await get('/activity?area=orders').expect(200);
+    expect(log.body.data[0]).toMatchObject({ action: 'orders.supplier', target: order.orderNumber });
+
+    await request(app.server).post('/api/wishlist/toggle').set(auth).send({ productId: product.id }).expect(200);
+    await request(app.server).post('/api/cart/items').set(auth).send({ productId: product.id }).expect(200);
+    for (const path of [
+      `/products/${product.slug}`,
+      '/products?limit=60',
+      '/home',
+      '/cart',
+      '/wishlist',
+      '/orders',
+      `/orders/${order.orderNumber}`,
+      '/notifications',
+    ]) {
+      const { text } = await request(app.server).get(`/api${path}`).set(auth).expect(200);
+      expect([path, /supplier|costPrice|secret-link|12345_1/i.test(text)]).toEqual([path, false]);
+    }
+    expect(JSON.stringify(order)).not.toMatch(/supplier|costPrice/i);
   });
 
   it('cancelling returns the stock exactly once, whoever cancels', async () => {

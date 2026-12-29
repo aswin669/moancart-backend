@@ -27,6 +27,12 @@ const sizeSchema = z.object({
   stock: stockSchema,
 });
 
+const supplierUrlSchema = z
+  .string()
+  .trim()
+  .max(1000, 'This link is too long')
+  .regex(/^https?:\/\/[^\s/]+\.\S+$/i, 'Paste the whole link, starting with https://');
+
 const productFields = z.object({
   categoryId: z.string().cuid('Choose a category'),
   name: z.string().trim().min(1, 'Enter a name').max(200, 'This name is too long'),
@@ -41,6 +47,8 @@ const productFields = z.object({
   image: imageSchema,
   gallery: z.array(imageSchema).max(9, 'Add at most 9 more pictures'),
   video: videoSchema.nullable(),
+  supplierUrl: supplierUrlSchema.nullable(),
+  costPrice: priceSchema.nullable(),
   specs: z
     .record(z.string().trim().min(1).max(60), z.string().trim().min(1).max(300))
     .refine((v) => Object.keys(v).length <= 30, 'Add at most 30 details'),
@@ -57,6 +65,8 @@ export const createProductBodySchema = productFields.partial({
   sku: true,
   video: true,
   stock: true,
+  supplierUrl: true,
+  costPrice: true,
 });
 
 export const updateProductBodySchema = productFields.partial().extend({

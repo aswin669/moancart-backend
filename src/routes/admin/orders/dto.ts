@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { pageQuery } from '../../../utils/validation';
+import { optionalText, pageQuery } from '../../../utils/validation';
 
 const statusSchema = z.enum(['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED']);
 
@@ -14,3 +14,17 @@ export const adminOrderNumberParamSchema = z.object({
 });
 
 export const changeOrderStatusBodySchema = z.object({ status: statusSchema });
+
+export const adminOrderItemParamSchema = adminOrderNumberParamSchema.extend({
+  itemId: z.string().cuid(),
+});
+
+export const supplierOrderBodySchema = z.object({
+  supplierOrderNumber: optionalText(60),
+  costPrice: z
+    .number()
+    .min(0, 'The cost cannot be negative')
+    .max(9_999_999, 'This cost is too high')
+    .multipleOf(0.01, 'Prices have at most two decimals')
+    .nullable(),
+});

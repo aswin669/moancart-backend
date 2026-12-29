@@ -1,13 +1,16 @@
 import type { FastifyPluginAsync } from 'fastify';
 
+import type { AdminOrderEntity, AdminOrderItemEntity } from '../../../domain/types/admin';
 import { logActivity } from '../../../middleware/activity';
 import { requireArea } from '../../../middleware/auth';
 import { changesBetween } from '../../../utils/changes';
 import { parseOrThrow } from '../../../utils/validation';
 import {
+  adminOrderItemParamSchema,
   adminOrderListQuerySchema,
   adminOrderNumberParamSchema,
   changeOrderStatusBodySchema,
+  supplierOrderBodySchema,
 } from './dto';
 
 const docs = (summary: string) => ({
@@ -63,6 +66,44 @@ const adminOrdersController: FastifyPluginAsync = async (fastify) => {
         changes: changesBetween(before, { ...order, status: body.status }, ['status']),
       });
       return reply.status(200).send({ status: 'success', data: order });
+    },
+  );
+
+  fastify.patch(
+    '/:orderNumber/items/:itemId/supplier',
+    docs('Note the order placed with the supplier for an item'),
+    async (request, reply) => {
+      const { orderNumber, itemId } = parseOrThrow(
+        adminOrderItemParamSchema,
+        request.params,
+        'Invalid order item',
+      );
+      const body = parseOrThrow(
+        supplierOrderBodySchema,
+        request.body,
+        'Please check the supplier order',
+      );
+      const before = await fastify.di.adminOrderService.getByNumber(orderNumber);
+      const updated = await fastify.di.adminOrderService.setSupplierOrder(
+        orderNumber,
+        itemId,
+        body,
+      );
+      const itemOf = (order: AdminOrderEntity) =>
+        order.items.find((item) => item.id === itemId) as AdminOrderItemEntity;
+      const changes = changesBetween(itemOf(before), itemOf(updated), [
+        'supplierOrderNumber',
+        'costPrice',
+      ]);
+      if (changes.length) {
+        await logActivity(request, {
+          action: 'orders.supplier',
+          targetId: updated.id,
+          target: orderNumber,
+          changes,
+        });
+      }
+      return reply.status(200).send({ status: 'success', data: updated });
     },
   );
 };

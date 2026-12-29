@@ -36,7 +36,10 @@ describe('Admin team, roles and activity', () => {
     const areas: Record<string, Array<[Method, string]>> = {
       dashboard: [['get', '/dashboard']],
       ordersRead: [['get', '/orders']],
-      ordersWrite: [['patch', '/orders/X/status']],
+      ordersWrite: [
+        ['patch', '/orders/X/status'],
+        ['patch', `/orders/X/items/${id}/supplier`],
+      ],
       customersRead: [['get', '/customers']],
       customersWrite: [['patch', `/customers/${id}/status`]],
       catalog: [

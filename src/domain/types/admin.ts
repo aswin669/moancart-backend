@@ -1,6 +1,6 @@
 import type { Permission } from '../../utils/permissions';
 import type { ProductEntity } from './catalog';
-import type { OrderEntity, OrderStatus } from './order';
+import type { OrderEntity, OrderItemEntity, OrderStatus } from './order';
 
 export type AdminRole = 'OWNER' | 'MANAGER' | 'ORDERS' | 'CATALOG';
 
@@ -43,6 +43,9 @@ export type CategoryStatus = 'Active' | 'Inactive';
 
 export interface AdminProductEntity extends ProductEntity {
   status: ProductStatus;
+  /** Where the store buys it when it is ordered, and for how much. */
+  supplierUrl: string | null;
+  costPrice: number | null;
 }
 
 export interface AdminCategoryEntity {
@@ -69,7 +72,15 @@ export interface AdminBannerEntity {
   sortOrder: number;
 }
 
+export interface AdminOrderItemEntity extends OrderItemEntity {
+  supplierUrl: string | null;
+  /** For one piece. */
+  costPrice: number | null;
+  supplierOrderNumber: string | null;
+}
+
 export interface AdminOrderEntity extends OrderEntity {
+  items: AdminOrderItemEntity[];
   customer: { id: string; name: string; email: string };
   /** Where the order may go from here. */
   nextStatuses: OrderStatus[];

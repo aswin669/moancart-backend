@@ -131,6 +131,9 @@ model Product {
   gallery     String[]      @default([])
   video       String?
   specs       Json?
+  /// For products bought elsewhere (Meesho) when ordered. Staff only.
+  supplierUrl String?
+  costPrice   Decimal?      @db.Decimal(12, 2)
   /// Average of the reviews shown in the shop; 0 without any.
   rating      Decimal       @default(0) @db.Decimal(3, 2)
   reviewCount Int           @default(0)
@@ -296,17 +299,20 @@ model Order {
 
 /// Name, image and price are copied so later product edits do not change old orders.
 model OrderItem {
-  id        String   @id @default(cuid())
-  orderId   String
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId String?
-  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-  name      String
-  slug      String
-  image     String
-  size      String?
-  unitPrice Decimal  @db.Decimal(12, 2)
-  qty       Int
+  id                  String   @id @default(cuid())
+  orderId             String
+  order               Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId           String?
+  product             Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  name                String
+  slug                String
+  image               String
+  size                String?
+  unitPrice           Decimal  @db.Decimal(12, 2)
+  /// What one costs the store, and the order placed for it. Staff only.
+  costPrice           Decimal? @db.Decimal(12, 2)
+  supplierOrderNumber String?
+  qty                 Int
 
   @@index([orderId])
   @@map("order_items")

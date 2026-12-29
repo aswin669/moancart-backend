@@ -1,6 +1,7 @@
 import type {
   AdminOrderFilter,
   IAdminSalesRepository,
+  SupplierOrderData,
 } from '../../../domain/repositories/IAdminSalesRepository';
 import type { INotificationRepository } from '../../../domain/repositories/INotificationRepository';
 import type { IOrderRepository } from '../../../domain/repositories/IOrderRepository';
@@ -45,6 +46,17 @@ export class AdminOrderService implements IAdminOrderService {
     const order = await this.salesRepo.findOrderByNumber(orderNumber);
     if (!order) throw new NotFoundError('Order not found');
     return order;
+  }
+
+  async setSupplierOrder(
+    orderNumber: string,
+    itemId: string,
+    input: SupplierOrderData,
+  ): Promise<AdminOrderEntity> {
+    if (!(await this.salesRepo.setSupplierOrder(orderNumber, itemId, input))) {
+      throw new NotFoundError('Order item not found');
+    }
+    return this.getByNumber(orderNumber);
   }
 
   async changeStatus(orderNumber: string, to: OrderStatus): Promise<AdminOrderEntity> {

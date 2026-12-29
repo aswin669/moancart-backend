@@ -57,7 +57,15 @@ export class AdminProductService implements IAdminProductService {
     const slug = await uniqueSlug(input.name, (s) => this.catalogRepo.productSlugExists(s));
     const sku = input.sku ?? `MC-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     return this.catalogRepo
-      .createProduct({ ...input, video: input.video ?? null, stock, sku, slug })
+      .createProduct({
+        ...input,
+        video: input.video ?? null,
+        supplierUrl: input.supplierUrl ?? null,
+        costPrice: input.costPrice ?? null,
+        stock,
+        sku,
+        slug,
+      })
       .catch(rethrow);
   }
 

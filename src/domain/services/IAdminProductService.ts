@@ -2,10 +2,15 @@ import type { AdminProductFilter, ProductData } from '../repositories/IAdminCata
 import type { AdminProductEntity, Page } from '../types/admin';
 import type { ProductSizeEntity } from '../types/catalog';
 
-export type CreateProductInput = Omit<ProductData, 'sku' | 'video' | 'stock'> & {
+export type CreateProductInput = Omit<
+  ProductData,
+  'sku' | 'video' | 'stock' | 'supplierUrl' | 'costPrice'
+> & {
   /** Needed for a product without sizes. */
   stock?: number;
   sku?: string;
+  supplierUrl?: string | null;
+  costPrice?: number | null;
   video?: string | null;
 };
 export type UpdateProductInput = Partial<ProductData> & {

@@ -53,8 +53,20 @@ export class OrderRepository implements IOrderRepository {
     tx: PrismaTransactionClient,
   ): Promise<OrderEntity> {
     const { address, items, ...order } = data;
+    // Kept with the order: what the product costs may change later.
+    const products = await tx.product.findMany({
+      where: { id: { in: items.map((item) => item.productId) } },
+      select: { id: true, costPrice: true },
+    });
+    const costs = new Map(products.map((product) => [product.id, product.costPrice]));
     const row = await tx.order.create({
-      data: { ...order, ...address, items: { create: items } },
+      data: {
+        ...order,
+        ...address,
+        items: {
+          create: items.map((item) => ({ ...item, costPrice: costs.get(item.productId) })),
+        },
+      },
       include: WITH_ITEMS,
     });
     return mapOrder(row);
