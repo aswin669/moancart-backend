@@ -1,0 +1,171 @@
+import { OrderStatus as PrismaOrderStatus, Prisma } from '@prisma/client';
+
+import type {
+  AdminCustomerFilter,
+  AdminOrderFilter,
+  IAdminSalesRepository,
+} from '../../domain/repositories/IAdminSalesRepository';
+import type {
+  AdminCustomerEntity,
+  AdminOrderEntity,
+  DailySales,
+  DashboardData,
+} from '../../domain/types/admin';
+import { NEXT_STATUSES } from '../../utils/orderStatus';
+import { prisma } from '../prisma';
+import { mapOrder, WITH_ITEMS } from './order';
+
+const WITH_CUSTOMER = {
+  ...WITH_ITEMS,
+  user: { select: { id: true, name: true, email: true } },
+} satisfies Prisma.OrderInclude;
+
+type AdminOrderRow = Prisma.OrderGetPayload<{ include: typeof WITH_CUSTOMER }>;
+
+const NOT_CANCELLED = { status: { not: PrismaOrderStatus.CANCELLED } };
+
+const CUSTOMER_FIELDS = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  status: true,
+  createdAt: true,
+  _count: { select: { orders: true } },
+} satisfies Prisma.UserSelect;
+
+type CustomerRow = Prisma.UserGetPayload<{ select: typeof CUSTOMER_FIELDS }>;
+
+function mapAdminOrder(row: AdminOrderRow): AdminOrderEntity {
+  return {
+    ...mapOrder(row),
+    customer: row.user,
+    nextStatuses: NEXT_STATUSES[row.status],
+  };
+}
+
+function orderWhere(filter: AdminOrderFilter): Prisma.OrderWhereInput {
+  const where: Prisma.OrderWhereInput = {};
+  if (filter.status) where.status = filter.status;
+  if (filter.search) {
+    const contains = { contains: filter.search, mode: 'insensitive' as const };
+    where.OR = [
+      { orderNumber: contains },
+      { name: contains },
+      { phone: contains },
+      { user: { email: contains } },
+    ];
+  }
+  return where;
+}
+
+function customerWhere(filter: AdminCustomerFilter): Prisma.UserWhereInput {
+  const where: Prisma.UserWhereInput = {};
+  if (filter.status) where.status = filter.status;
+  if (filter.search) {
+    const contains = { contains: filter.search, mode: 'insensitive' as const };
+    where.OR = [{ name: contains }, { email: contains }, { phone: contains }];
+  }
+  return where;
+}
+
+export class AdminSalesRepository implements IAdminSalesRepository {
+  async findOrders(
+    filter: AdminOrderFilter,
+    options: { skip: number; take: number },
+  ): Promise<AdminOrderEntity[]> {
+    const rows = await prisma.order.findMany({
+      where: orderWhere(filter),
+      include: WITH_CUSTOMER,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      ...options,
+    });
+    return rows.map(mapAdminOrder);
+  }
+
+  async countOrders(filter: AdminOrderFilter): Promise<number> {
+    return prisma.order.count({ where: orderWhere(filter) });
+  }
+
+  async findOrderByNumber(orderNumber: string): Promise<AdminOrderEntity | null> {
+    const row = await prisma.order.findUnique({
+      where: { orderNumber },
+      include: WITH_CUSTOMER,
+    });
+    return row ? mapAdminOrder(row) : null;
+  }
+
+  async findCustomers(
+    filter: AdminCustomerFilter,
+    options: { skip: number; take: number },
+  ): Promise<AdminCustomerEntity[]> {
+    const rows = await prisma.user.findMany({
+      where: customerWhere(filter),
+      select: CUSTOMER_FIELDS,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      ...options,
+    });
+    return this.withSpending(rows);
+  }
+
+  async countCustomers(filter: AdminCustomerFilter): Promise<number> {
+    return prisma.user.count({ where: customerWhere(filter) });
+  }
+
+  async setCustomerStatus(
+    id: string,
+    status: 'ACTIVE' | 'BLOCKED',
+  ): Promise<AdminCustomerEntity | null> {
+    await prisma.user.updateMany({ where: { id }, data: { status } });
+    const row = await prisma.user.findUnique({ where: { id }, select: CUSTOMER_FIELDS });
+    return row ? (await this.withSpending([row]))[0] : null;
+  }
+
+  async dailySales(days: number, timeZone: string): Promise<DailySales[]> {
+    // createdAt is stored in UTC without a zone, hence the two conversions.
+    const rows = await prisma.$queryRaw<
+      Array<{ date: string; orders: number; sales: Prisma.Decimal }>
+    >`
+      SELECT to_char(d.day, 'YYYY-MM-DD') AS date,
+             COUNT(o.id)::int AS orders,
+             COALESCE(SUM(o.total), 0) AS sales
+      FROM generate_series(
+             (now() AT TIME ZONE ${timeZone})::date - ${days - 1}::int,
+             (now() AT TIME ZONE ${timeZone})::date,
+             interval '1 day'
+           ) AS d(day)
+      LEFT JOIN orders o
+        ON o.status <> 'CANCELLED'
+       AND o."createdAt" >= (d.day::timestamp AT TIME ZONE ${timeZone}) AT TIME ZONE 'UTC'
+       AND o."createdAt" < ((d.day + interval '1 day')::timestamp AT TIME ZONE ${timeZone}) AT TIME ZONE 'UTC'
+      GROUP BY d.day
+      ORDER BY d.day`;
+    return rows.map((row) => ({ ...row, sales: Number(row.sales) }));
+  }
+
+  async findLowStock(
+    threshold: number,
+    take: number,
+  ): Promise<DashboardData['lowStock']> {
+    return prisma.product.findMany({
+      where: { status: 'Active', stock: { lte: threshold } },
+      select: { id: true, name: true, image: true, stock: true },
+      orderBy: [{ stock: 'asc' }, { name: 'asc' }],
+      take,
+    });
+  }
+
+  private async withSpending(rows: CustomerRow[]): Promise<AdminCustomerEntity[]> {
+    const sums = await prisma.order.groupBy({
+      by: ['userId'],
+      where: { userId: { in: rows.map((row) => row.id) }, ...NOT_CANCELLED },
+      _sum: { total: true },
+    });
+    const spent = new Map(sums.map((s) => [s.userId, s._sum.total?.toNumber() ?? 0]));
+    return rows.map(({ _count, ...row }) => ({
+      ...row,
+      orderCount: _count.orders,
+      totalSpent: spent.get(row.id) ?? 0,
+    }));
+  }
+}

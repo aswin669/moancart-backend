@@ -1,0 +1,95 @@
+import type { Prisma } from '@prisma/client';
+
+import type {
+  CreateOrderData,
+  IOrderRepository,
+} from '../../domain/repositories/IOrderRepository';
+import type { OrderEntity, OrderStatus } from '../../domain/types/order';
+import type { PrismaTransactionClient } from '../../utils/transaction';
+import { prisma } from '../prisma';
+
+export const WITH_ITEMS = { items: true } satisfies Prisma.OrderInclude;
+
+export type OrderRow = Prisma.OrderGetPayload<{ include: typeof WITH_ITEMS }>;
+
+export function mapOrder(row: OrderRow): OrderEntity {
+  return {
+    id: row.id,
+    orderNumber: row.orderNumber,
+    status: row.status,
+    paymentMethod: row.paymentMethod,
+    subtotal: row.subtotal.toNumber(),
+    shippingFee: row.shippingFee.toNumber(),
+    total: row.total.toNumber(),
+    address: {
+      name: row.name,
+      phone: row.phone,
+      line1: row.line1,
+      line2: row.line2,
+      city: row.city,
+      state: row.state,
+      postalCode: row.postalCode,
+      country: row.country,
+    },
+    items: row.items.map((item) => ({
+      id: item.id,
+      productId: item.productId,
+      name: item.name,
+      slug: item.slug,
+      image: item.image,
+      size: item.size,
+      unitPrice: item.unitPrice.toNumber(),
+      qty: item.qty,
+    })),
+    createdAt: row.createdAt,
+  };
+}
+
+export class OrderRepository implements IOrderRepository {
+  async create(
+    data: CreateOrderData,
+    tx: PrismaTransactionClient,
+  ): Promise<OrderEntity> {
+    const { address, items, ...order } = data;
+    const row = await tx.order.create({
+      data: { ...order, ...address, items: { create: items } },
+      include: WITH_ITEMS,
+    });
+    return mapOrder(row);
+  }
+
+  async findByUser(userId: string): Promise<OrderEntity[]> {
+    const rows = await prisma.order.findMany({
+      where: { userId },
+      include: WITH_ITEMS,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    return rows.map(mapOrder);
+  }
+
+  async findByNumber(
+    userId: string,
+    orderNumber: string,
+    tx?: PrismaTransactionClient,
+  ): Promise<OrderEntity | null> {
+    const row = await (tx ?? prisma).order.findFirst({
+      where: { userId, orderNumber },
+      include: WITH_ITEMS,
+    });
+    return row ? mapOrder(row) : null;
+  }
+
+  async changeStatus(
+    id: string,
+    from: OrderStatus[],
+    to: OrderStatus,
+    tx: PrismaTransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.order.updateMany({
+      where: { id, status: { in: from } },
+      data: { status: to },
+    });
+    return count === 1;
+  }
+}

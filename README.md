@@ -1,0 +1,71 @@
+# MoanCart backend
+
+Fastify + Prisma + PostgreSQL API for the website in `../moancart`.
+
+## Run it
+
+Needs Node 20+, pnpm and Docker Desktop.
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm db:up            # PostgreSQL on port 5440; not needed with a hosted database
+pnpm prisma:deploy    # creates the tables
+pnpm prisma:seed      # demo categories, products and banners
+pnpm dev              # http://localhost:4100, API docs on /docs
+```
+
+Make an admin for the website's `/admin` pages:
+
+```bash
+pnpm admin:create you@example.com "Your name"
+```
+
+It prints a random password once. Running it again for the same email sets a new password and signs that admin out everywhere.
+
+Running the seed again resets the demo products (prices and stock included).
+
+## Endpoints
+
+| Path | What |
+| --- | --- |
+| `/api/home` | Banners, categories, deals, featured, new arrivals |
+| `/api/categories`, `/api/categories/:slug` | Categories |
+| `/api/products`, `/api/products/:slug` | Search, filter, sort, page; product details |
+| `/api/auth/*` | Register, login, refresh, logout, `me`, forgotten password |
+| `/api/cart/*` | Guest (`x-cart-id`) or customer cart, `merge` after sign-in |
+| `/api/wishlist`, `/api/wishlist/toggle` | Wishlist |
+| `/api/orders`, `/:orderNumber`, `/:orderNumber/cancel` | Cash on delivery orders |
+| `/api/notifications` | Messages |
+
+Admins only (`/api/admin/...`):
+
+| Path | What |
+| --- | --- |
+| `auth/*` | Login, refresh, logout, change password |
+| `dashboard` | Sales per day, new orders, low stock |
+| `products`, `categories`, `banners` | List, add, change, delete |
+| `orders`, `orders/:orderNumber/status` | Orders and their next step; cancelling returns the stock |
+| `customers`, `customers/:id/status` | Customers, block and unblock |
+| `notifications` | Messages for everyone |
+| `team` | Owners only: add people, change roles, switch off, new password |
+| `activity` | Owners only: who did what, and when |
+| `upload`, `upload/video` | JPG, PNG or WebP picture up to 5 MB; MP4 or WebM video up to 50 MB |
+
+Roles: `OWNER` (everything), `MANAGER` (all but team and activity), `ORDERS` (orders, looking at customers), `CATALOG` (products, categories, banners, messages). What each may do is in `src/utils/permissions.ts`. `pnpm admin:create` makes an owner.
+
+## Structure
+
+`src/domain` (types and interfaces), `src/infrastructure` (Prisma repositories, DI), `src/routes/storefront/<module>` and `src/routes/admin/<module>` (`controller`, `dto`, `service`), `src/middleware`, `src/utils`.
+
+## Tests
+
+`pnpm test:e2e` uses its own `moancart_test` database, never the one in `.env`. It needs `pnpm db:up`, and sends no emails.
+
+## Going live
+
+Set `NODE_ENV=production`, a long random `JWT_SECRET`, `DATABASE_URL`, and `CORS_ORIGIN` to the website's address.
+
+Fill in `SITE_URL`, `CURRENCY` and `SMTP_*` for emails, and `CLOUDINARY_*` for uploads. With a pooled database address (Neon), `DIRECT_URL` is the same address without `-pooler`.
+
+Without Cloudinary, uploaded pictures and videos are saved in `UPLOAD_DIR`: keep that folder on a permanent disk and back it up. Set `PUBLIC_BASE_URL` to the API's public address before uploading, because it becomes part of each file's address. A proxy in front of the API must allow requests of 50 MB.
