@@ -129,7 +129,7 @@ export function registerDi(
     {
       name: process.env.STORE_NAME || 'MoanCart',
       siteUrl: (process.env.SITE_URL || 'http://localhost:3000').replace(/\/$/, ''),
-      currency: process.env.CURRENCY || 'USD',
+      currency: process.env.CURRENCY || 'INR',
     },
   );
 

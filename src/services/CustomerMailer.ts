@@ -36,17 +36,23 @@ function escapeHtml(value: string): string {
 }
 
 export class CustomerMailer implements ICustomerMailer {
-  private readonly money: Intl.NumberFormat;
 
   constructor(
     private readonly mail: IMailService | null,
     private readonly onError: (err: unknown) => void,
     private readonly store: { name: string; siteUrl: string; currency: string },
-  ) {
-    this.money = new Intl.NumberFormat(store.currency === 'INR' ? 'en-IN' : 'en-US', {
+  ) {}
+
+  /** Written as on the website: rupees without ".00". */
+  private money(amount: number): string {
+    const { currency } = this.store;
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
       style: 'currency',
-      currency: store.currency,
-    });
+      currency,
+      ...(currency === 'INR' && Number.isInteger(amount)
+        ? { maximumFractionDigits: 0 }
+        : {}),
+    }).format(amount);
   }
 
   passwordReset(to: MailRecipient, rawToken: string): void {
@@ -66,10 +72,10 @@ export class CustomerMailer implements ICustomerMailer {
       rows: [
         ...order.items.map((item): [string, string] => [
           `${item.qty} × ${item.name}${item.size ? `, size ${item.size}` : ''}`,
-          this.money.format(item.unitPrice * item.qty),
+          this.money(item.unitPrice * item.qty),
         ]),
-        ['Delivery', order.shippingFee ? this.money.format(order.shippingFee) : 'Free'],
-        ['Total, cash on delivery', this.money.format(order.total)],
+        ['Delivery', order.shippingFee ? this.money(order.shippingFee) : 'Free'],
+        ['Total, cash on delivery', this.money(order.total)],
       ],
       button: { label: 'See your order', path: `/orders/${order.orderNumber}` },
     });
