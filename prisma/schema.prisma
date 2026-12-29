@@ -36,6 +36,11 @@ enum PaymentMethod {
   COD
 }
 
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
 enum OrderStatus {
   PENDING
   CONFIRMED
@@ -58,6 +63,7 @@ model User {
   cart          Cart?
   wishlist      WishlistItem[]
   orders        Order[]
+  reviews       Review[]
   notifications Notification[]
   passwordReset PasswordResetToken?
 
@@ -115,6 +121,7 @@ model Product {
   description String?
   price       Decimal       @db.Decimal(12, 2)
   oldPrice    Decimal?      @db.Decimal(12, 2)
+  /// For a product with sizes: all sizes together.
   stock       Int           @default(0)
   status      ProductStatus @default(Active)
   /// Shown under "Deal of the day" on the home page.
@@ -124,10 +131,14 @@ model Product {
   gallery     String[]      @default([])
   video       String?
   specs       Json?
-  sizes       String[]      @default([])
+  /// Average of the reviews shown in the shop; 0 without any.
+  rating      Decimal       @default(0) @db.Decimal(3, 2)
+  reviewCount Int           @default(0)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
+  sizes      ProductSize[]
+  reviews    Review[]
   cartItems  CartItem[]
   wishlist   WishlistItem[]
   orderItems OrderItem[]
@@ -135,6 +146,58 @@ model Product {
   @@index([categoryId, status])
   @@index([status, createdAt])
   @@map("products")
+}
+
+model ProductSize {
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  size      String
+  stock     Int     @default(0)
+  position  Int     @default(0)
+
+  @@id([productId, size])
+  @@map("product_sizes")
+}
+
+/// One per customer and product, from customers who have received it.
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?
+  isHidden  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, userId])
+  @@index([createdAt])
+  @@map("reviews")
+}
+
+model Coupon {
+  id               String     @id @default(cuid())
+  code             String     @unique
+  type             CouponType
+  /// Percent off, or an amount of money.
+  value            Decimal    @db.Decimal(12, 2)
+  /// The most a percentage may take off.
+  maxDiscount      Decimal?   @db.Decimal(12, 2)
+  minSubtotal      Decimal    @default(0) @db.Decimal(12, 2)
+  startsAt         DateTime?
+  expiresAt        DateTime?
+  usageLimit       Int?
+  perCustomerLimit Int?
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  carts  Cart[]
+  orders Order[]
+
+  @@map("coupons")
 }
 
 model Banner {
@@ -159,6 +222,8 @@ model Cart {
   userId    String?  @unique
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   guestId   String?  @unique
+  couponId  String?
+  coupon    Coupon?  @relation(fields: [couponId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -203,6 +268,11 @@ model Order {
   status        OrderStatus   @default(PENDING)
   paymentMethod PaymentMethod @default(COD)
   subtotal      Decimal       @db.Decimal(12, 2)
+  discount      Decimal       @default(0) @db.Decimal(12, 2)
+  /// Kept as it was, also when the coupon is deleted.
+  couponCode    String?
+  couponId      String?
+  coupon        Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
   shippingFee   Decimal       @db.Decimal(12, 2)
   total         Decimal       @db.Decimal(12, 2)
   name          String
@@ -220,6 +290,7 @@ model Order {
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([couponId, userId])
   @@map("orders")
 }
 
@@ -257,14 +328,14 @@ model Notification {
 
 /// Staff who may use the admin panel. Kept apart from customers.
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   name         String
   passwordHash String
   role         AdminRole
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   refreshTokens AdminRefreshToken[]
   activities    AdminActivity[]

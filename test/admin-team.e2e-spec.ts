@@ -44,6 +44,8 @@ describe('Admin team, roles and activity', () => {
         ['post', '/products'],
         ['patch', `/products/${id}`],
         ['delete', `/products/${id}`],
+        ['get', '/reviews'],
+        ['patch', `/reviews/${id}`],
         ['get', '/categories'],
         ['post', '/categories'],
         ['post', '/upload'],
@@ -52,6 +54,8 @@ describe('Admin team, roles and activity', () => {
       marketing: [
         ['get', '/banners'],
         ['post', '/banners'],
+        ['get', '/coupons'],
+        ['post', '/coupons'],
         ['get', '/notifications'],
         ['post', '/notifications'],
       ],
@@ -144,7 +148,7 @@ describe('Admin team, roles and activity', () => {
     const category = await createCategory({ name: 'Lamps' });
     const product = await createProduct(category.id, { name: 'Desk Lamp', price: 20 });
     const url = `/products/${product.id}`;
-    await call('patch', url).send({ price: 25, sizes: ['S', 'M'] }).expect(200);
+    await call('patch', url).send({ price: 25, sizes: [{ name: 'S', stock: 4 }, { name: 'M', stock: 6 }] }).expect(200);
     await call('patch', url).send({ price: 25 }).expect(200);
     await call('patch', url).send({ oldPrice: 1 }).expect(400);
     await call('delete', url).expect(200);
@@ -157,7 +161,7 @@ describe('Admin team, roles and activity', () => {
       adminEmail: owner.user.email,
       changes: [
         { field: 'price', from: '20', to: '25' },
-        { field: 'sizes', from: '', to: 'S, M' },
+        { field: 'sizes', from: '', to: 'S: 4, M: 6' },
       ],
     });
 

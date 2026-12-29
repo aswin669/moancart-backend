@@ -22,7 +22,18 @@ export interface IProductRepository {
   count(filter: ProductFilter): Promise<number>;
   findById(id: string, tx?: PrismaTransactionClient): Promise<ProductEntity | null>;
   findBySlug(slug: string): Promise<ProductEntity | null>;
-  /** Takes stock only if enough is left; false when it is not. */
-  takeStock(id: string, qty: number, tx: PrismaTransactionClient): Promise<boolean>;
-  returnStock(id: string, qty: number, tx: PrismaTransactionClient): Promise<void>;
+  /** False when not enough is left; the transaction must then be given up. */
+  takeStock(
+    id: string,
+    size: string | null,
+    qty: number,
+    tx: PrismaTransactionClient,
+  ): Promise<boolean>;
+  /** Does nothing when the product is no longer sold in this size. */
+  returnStock(
+    id: string,
+    size: string | null,
+    qty: number,
+    tx: PrismaTransactionClient,
+  ): Promise<void>;
 }

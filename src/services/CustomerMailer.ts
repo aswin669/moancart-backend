@@ -4,6 +4,7 @@ import type {
 } from '../domain/services/ICustomerMailer';
 import type { IMailService } from '../domain/services/IMailService';
 import type { OrderEntity, OrderStatus } from '../domain/types/order';
+import { formatMoney } from '../utils/money';
 
 const ORDER_TEXT: Record<OrderStatus, { subject: string; text: string }> = {
   PENDING: {
@@ -36,23 +37,14 @@ function escapeHtml(value: string): string {
 }
 
 export class CustomerMailer implements ICustomerMailer {
-
   constructor(
     private readonly mail: IMailService | null,
     private readonly onError: (err: unknown) => void,
     private readonly store: { name: string; siteUrl: string; currency: string },
   ) {}
 
-  /** Written as on the website: rupees without ".00". */
   private money(amount: number): string {
-    const { currency } = this.store;
-    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', {
-      style: 'currency',
-      currency,
-      ...(currency === 'INR' && Number.isInteger(amount)
-        ? { maximumFractionDigits: 0 }
-        : {}),
-    }).format(amount);
+    return formatMoney(amount, this.store.currency);
   }
 
   passwordReset(to: MailRecipient, rawToken: string): void {
@@ -74,6 +66,9 @@ export class CustomerMailer implements ICustomerMailer {
           `${item.qty} × ${item.name}${item.size ? `, size ${item.size}` : ''}`,
           this.money(item.unitPrice * item.qty),
         ]),
+        ...(order.discount
+          ? [[`Coupon ${order.couponCode}`, `-${this.money(order.discount)}`] as [string, string]]
+          : []),
         ['Delivery', order.shippingFee ? this.money(order.shippingFee) : 'Free'],
         ['Total, cash on delivery', this.money(order.total)],
       ],

@@ -19,6 +19,8 @@ export function mapOrder(row: OrderRow): OrderEntity {
     status: row.status,
     paymentMethod: row.paymentMethod,
     subtotal: row.subtotal.toNumber(),
+    discount: row.discount.toNumber(),
+    couponCode: row.couponCode,
     shippingFee: row.shippingFee.toNumber(),
     total: row.total.toNumber(),
     address: {

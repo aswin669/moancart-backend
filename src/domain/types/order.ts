@@ -33,6 +33,8 @@ export interface OrderEntity {
   status: OrderStatus;
   paymentMethod: 'COD';
   subtotal: number;
+  discount: number;
+  couponCode: string | null;
   shippingFee: number;
   total: number;
   address: ShippingAddress;

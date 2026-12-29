@@ -51,15 +51,66 @@ describe('Cart, wishlist and orders', () => {
     await add({ 'x-cart-id': 'guest-1' }, { productId: product.id }).expect(400);
   });
 
-  it('sizes: required, checked, and share one stock', async () => {
-    const shoe = await createProduct(categoryId, { sizes: ['8', '9'], stock: 2 });
+  it('sizes: required, checked, and each with its own stock', async () => {
+    const shoe = await createProduct(categoryId, { price: 100, sizes: { '8': 1, '9': 2, '10': 0 } });
     const guest = { 'x-cart-id': guestId() };
     await add(guest, { productId: shoe.id }).expect(400);
     await add(guest, { productId: shoe.id, size: '99' }).expect(400);
     await add(guest, { productId: shoe.id, size: '8' }).expect(200);
     const res = await add(guest, { productId: shoe.id, size: '9' }).expect(200);
     expect(res.body.data.items).toHaveLength(2);
+    const none = await add(guest, { productId: shoe.id, size: '8' }).expect(409);
+    expect(none.body.message).toBe('Only 1 left in size 8');
+    expect((await add(guest, { productId: shoe.id, size: '10' })).body.message).toBe('Size 10 is out of stock');
+    await add(guest, { productId: shoe.id, size: '9' }).expect(200);
     await add(guest, { productId: shoe.id, size: '9' }).expect(409);
+  });
+
+  it('sizes: orders take and return the stock of the size', async () => {
+    const shoe = await createProduct(categoryId, { price: 100, sizes: { '8': 1, '9': 2 } });
+    const stock = async () => {
+      const { sizes } = await prisma.product.findUniqueOrThrow({
+        where: { id: shoe.id },
+        include: { sizes: { orderBy: { position: 'asc' } } },
+      });
+      return [await stockOf(shoe.id), ...sizes.map((s) => s.stock)];
+    };
+    const buyers = await Promise.all([registerCustomer(app), registerCustomer(app)]);
+    for (const b of buyers) await add(bearer(b.accessToken), { productId: shoe.id, size: '8' }).expect(200);
+    const results = await Promise.all(
+      buyers.map((b) =>
+        request(app.server)
+          .post('/api/orders')
+          .set(bearer(b.accessToken))
+          .send({ address: ADDRESS, expectedTotal: 100 }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await stock()).toEqual([2, 0, 2]);
+
+    const winner = results.findIndex((r) => r.status === 201);
+    const cancel = async (index: number) =>
+      request(app.server)
+        .post(`/api/orders/${results[index].body.data.orderNumber}/cancel`)
+        .set(bearer(buyers[index].accessToken))
+        .expect(200);
+    await cancel(winner);
+    expect(await stock()).toEqual([3, 1, 2]);
+  });
+
+  it('sizes: a returned size that is no longer sold leaves the stock alone', async () => {
+    const shoe = await createProduct(categoryId, { price: 100, sizes: { '8': 1, '9': 2 } });
+    const { accessToken } = await registerCustomer(app);
+    const auth = bearer(accessToken);
+    await add(auth, { productId: shoe.id, size: '8' }).expect(200);
+    const order = await request(app.server)
+      .post('/api/orders')
+      .set(auth)
+      .send({ address: ADDRESS, expectedTotal: 100 })
+      .expect(201);
+    await prisma.productSize.deleteMany({ where: { productId: shoe.id, size: '8' } });
+    await request(app.server).post(`/api/orders/${order.body.data.orderNumber}/cancel`).set(auth).expect(200);
+    expect(await stockOf(shoe.id)).toBe(2);
   });
 
   it('moves the guest cart to the customer once', async () => {

@@ -19,9 +19,15 @@ export async function createCategory(data: Partial<Prisma.CategoryCreateInput> =
 
 export async function createProduct(
   categoryId: string,
-  data: Partial<Prisma.ProductUncheckedCreateInput> = {},
+  {
+    sizes,
+    ...data
+  }: Partial<Omit<Prisma.ProductUncheckedCreateInput, 'sizes'>> & {
+    sizes?: Record<string, number>;
+  } = {},
 ) {
   const s = suffix();
+  const inSizes = Object.entries(sizes ?? {});
   return prisma.product.create({
     data: {
       categoryId,
@@ -29,10 +35,17 @@ export async function createProduct(
       slug: `product-${s}`,
       sku: `SKU-${s}`,
       price: 20,
-      stock: 10,
+      stock: sizes ? inSizes.reduce((sum, [, stock]) => sum + stock, 0) : 10,
       image: '/products/x.webp',
       ...data,
+      sizes: { create: inSizes.map(([size, stock], position) => ({ size, stock, position })) },
     },
+  });
+}
+
+export async function createCoupon(data: Partial<Prisma.CouponCreateInput> = {}) {
+  return prisma.coupon.create({
+    data: { code: `C-${suffix().toUpperCase()}`, type: 'PERCENT', value: 10, ...data },
   });
 }
 

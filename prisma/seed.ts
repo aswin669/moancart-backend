@@ -20,6 +20,7 @@ interface SeedProduct {
   stock: number;
   isDeal?: boolean;
   isFeatured?: boolean;
+  /** The stock is divided among them. */
   sizes?: string[];
   description: string;
   specs?: Record<string, string>;
@@ -96,7 +97,7 @@ async function main() {
   }
 
   const now = Date.now();
-  for (const [index, { category, ...product }] of PRODUCTS.entries()) {
+  for (const [index, { category, sizes = [], ...product }] of PRODUCTS.entries()) {
     const data = {
       ...product,
       oldPrice: product.oldPrice ?? null,
@@ -105,10 +106,15 @@ async function main() {
       image: `/products/${product.slug}.webp`,
       createdAt: new Date(now - index * 60 * 60 * 1000),
     };
+    const sizeRows = sizes.map((size, position) => ({
+      size,
+      position,
+      stock: Math.floor(product.stock / sizes.length) + (position < product.stock % sizes.length ? 1 : 0),
+    }));
     await prisma.product.upsert({
       where: { slug: product.slug },
-      update: data,
-      create: data,
+      update: { ...data, sizes: { deleteMany: {}, create: sizeRows } },
+      create: { ...data, sizes: { create: sizeRows } },
     });
   }
 

@@ -8,6 +8,11 @@ export interface CategoryEntity {
   productCount: number;
 }
 
+export interface ProductSizeEntity {
+  name: string;
+  stock: number;
+}
+
 export interface ProductEntity {
   id: string;
   name: string;
@@ -18,6 +23,7 @@ export interface ProductEntity {
   oldPrice: number | null;
   /** Whole percent off, or null when not reduced. */
   discount: number | null;
+  /** For a product with sizes: all sizes together. */
   stock: number;
   isDeal: boolean;
   isFeatured: boolean;
@@ -25,7 +31,10 @@ export interface ProductEntity {
   gallery: string[];
   video: string | null;
   specs: Record<string, string>;
-  sizes: string[];
+  sizes: ProductSizeEntity[];
+  /** Average of the reviews shown in the shop; 0 without any. */
+  rating: number;
+  reviewCount: number;
   category: { id: string; name: string; slug: string };
   createdAt: Date;
 }

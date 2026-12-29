@@ -13,6 +13,7 @@ import type {
 } from '../../domain/types/admin';
 import { NEXT_STATUSES } from '../../utils/orderStatus';
 import { prisma } from '../prisma';
+import { RUNNING_LOW } from './adminCatalog';
 import { mapOrder, WITH_ITEMS } from './order';
 
 const WITH_CUSTOMER = {
@@ -143,16 +144,23 @@ export class AdminSalesRepository implements IAdminSalesRepository {
     return rows.map((row) => ({ ...row, sales: Number(row.sales) }));
   }
 
-  async findLowStock(
-    threshold: number,
-    take: number,
-  ): Promise<DashboardData['lowStock']> {
-    return prisma.product.findMany({
-      where: { status: 'Active', stock: { lte: threshold } },
-      select: { id: true, name: true, image: true, stock: true },
+  async findLowStock(take: number): Promise<DashboardData['lowStock']> {
+    const rows = await prisma.product.findMany({
+      where: { status: 'Active', ...RUNNING_LOW },
+      select: {
+        id: true,
+        name: true,
+        image: true,
+        stock: true,
+        sizes: { where: { stock: 0 }, select: { size: true }, orderBy: { position: 'asc' } },
+      },
       orderBy: [{ stock: 'asc' }, { name: 'asc' }],
       take,
     });
+    return rows.map(({ sizes, ...row }) => ({
+      ...row,
+      soldOutSizes: sizes.map((s) => s.size),
+    }));
   }
 
   private async withSpending(rows: CustomerRow[]): Promise<AdminCustomerEntity[]> {

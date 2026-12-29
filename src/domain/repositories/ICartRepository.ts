@@ -23,6 +23,11 @@ export interface ICartRepository {
   ): Promise<string>;
   /** Holds the cart until the transaction ends, so two changes cannot overlap. */
   lockCart(cartId: string, tx: PrismaTransactionClient): Promise<void>;
+  /** Holds the cart's coupon too, so its last use cannot go to two orders. */
+  lockCoupon(cartId: string, tx: PrismaTransactionClient): Promise<void>;
+  setCoupon(cartId: string, code: string | null, tx?: PrismaTransactionClient): Promise<void>;
+  /** The visitor's coupon, if any, replaces the customer's. */
+  moveCoupon(fromCartId: string, toCartId: string, tx: PrismaTransactionClient): Promise<void>;
   listItems(cartId: string, tx?: PrismaTransactionClient): Promise<StoredCartItem[]>;
   setItemQty(
     cartId: string,
@@ -33,6 +38,7 @@ export interface ICartRepository {
   ): Promise<void>;
   /** False when the cart has no such line. */
   deleteItem(cartId: string, itemId: string): Promise<boolean>;
+  /** Takes the coupon off as well. */
   clearCart(cartId: string, tx?: PrismaTransactionClient): Promise<void>;
   deleteCart(cartId: string, tx?: PrismaTransactionClient): Promise<void>;
 }

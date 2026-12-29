@@ -5,6 +5,7 @@ import type {
   CategoryStatus,
   ProductStatus,
 } from '../types/admin';
+import type { ProductSizeEntity } from '../types/catalog';
 
 export interface AdminProductFilter {
   search?: string;
@@ -28,7 +29,13 @@ export interface ProductData {
   gallery: string[];
   video: string | null;
   specs: Record<string, string>;
-  sizes: string[];
+  sizes: ProductSizeEntity[];
+}
+
+/** The stock a form was opened with. */
+export interface ExpectedStock {
+  stock?: number;
+  sizes?: ProductSizeEntity[];
 }
 
 export interface CategoryData {
@@ -51,13 +58,13 @@ export interface IAdminCatalogRepository {
   findProductById(id: string): Promise<AdminProductEntity | null>;
   createProduct(data: ProductData & { slug: string }): Promise<AdminProductEntity>;
   /**
-   * With `expectedStock`, saves only while the stock is still that, so a sale
+   * With `expected`, saves only while the stock is still that, so a sale
    * made while the form was open is not overwritten. Null when it was not.
    */
   updateProduct(
     id: string,
     data: Partial<ProductData>,
-    expectedStock?: number,
+    expected?: ExpectedStock,
   ): Promise<AdminProductEntity | null>;
   deleteProduct(id: string): Promise<void>;
   productSlugExists(slug: string): Promise<boolean>;

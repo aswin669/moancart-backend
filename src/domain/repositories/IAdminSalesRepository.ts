@@ -36,5 +36,5 @@ export interface IAdminSalesRepository {
   ): Promise<AdminCustomerEntity | null>;
   /** One entry per day, oldest first, ending today; days without orders are 0. */
   dailySales(days: number, timeZone: string): Promise<DailySales[]>;
-  findLowStock(threshold: number, take: number): Promise<DashboardData['lowStock']>;
+  findLowStock(take: number): Promise<DashboardData['lowStock']>;
 }

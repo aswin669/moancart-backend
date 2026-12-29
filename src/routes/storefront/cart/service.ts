@@ -1,4 +1,5 @@
 import type { ICartRepository } from '../../../domain/repositories/ICartRepository';
+import type { ICouponRepository } from '../../../domain/repositories/ICouponRepository';
 import type { IProductRepository } from '../../../domain/repositories/IProductRepository';
 import type {
   AddCartItemInput,
@@ -10,6 +11,8 @@ import {
   ConflictError,
   NotFoundError,
 } from '../../../utils/errors';
+import { INVALID_COUPON } from '../../../utils/coupon';
+import { stockFor } from '../../../utils/stock';
 import { runTransaction } from '../../../utils/transaction';
 import { MAX_QTY } from './dto';
 
@@ -17,6 +20,7 @@ export class CartService implements ICartService {
   constructor(
     private readonly cartRepo: ICartRepository,
     private readonly productRepo: IProductRepository,
+    private readonly couponRepo: ICouponRepository,
   ) {}
 
   async getCart(identity: CartIdentity): Promise<CartEntity> {
@@ -32,7 +36,7 @@ export class CartService implements ICartService {
     if (!product) throw new NotFoundError('This product is no longer available');
 
     const size = input.size || null;
-    if (product.sizes.length > 0 && (!size || !product.sizes.includes(size))) {
+    if (product.sizes.length > 0 && (!size || !product.sizes.some((s) => s.name === size))) {
       throw new BadRequestError('Please choose a size');
     }
     if (product.sizes.length === 0 && size) {
@@ -42,14 +46,10 @@ export class CartService implements ICartService {
     await runTransaction(async (tx) => {
       const cartId = await this.cartRepo.findOrCreateCartId(identity, tx);
       await this.cartRepo.lockCart(cartId, tx);
-      const lines = (await this.cartRepo.listItems(cartId, tx)).filter(
-        (line) => line.productId === product.id,
-      );
-      const inThisSize = lines.find((line) => line.size === size)?.qty ?? 0;
-      const inAllSizes = lines.reduce((sum, line) => sum + line.qty, 0);
-      this.assertAvailable(inAllSizes + input.qty, product.stock);
-
-      const qty = inThisSize + input.qty;
+      const lines = await this.cartRepo.listItems(cartId, tx);
+      const line = lines.find((l) => l.productId === product.id && l.size === size);
+      const qty = (line?.qty ?? 0) + input.qty;
+      this.assertAvailable(qty, stockFor(product, size), size);
       if (qty > MAX_QTY) {
         throw new ConflictError(`You can order up to ${MAX_QTY} of one item`);
       }
@@ -74,10 +74,7 @@ export class CartService implements ICartService {
       if (qty > item.qty) {
         const product = await this.productRepo.findById(item.productId, tx);
         if (!product) throw new ConflictError('This product is no longer available');
-        const otherSizes = lines
-          .filter((line) => line.productId === item.productId && line.id !== itemId)
-          .reduce((sum, line) => sum + line.qty, 0);
-        this.assertAvailable(otherSizes + qty, product.stock);
+        this.assertAvailable(qty, stockFor(product, item.size), item.size);
       }
       await this.cartRepo.setItemQty(cartId, item.productId, item.size, qty, tx);
     });
@@ -89,6 +86,28 @@ export class CartService implements ICartService {
     if (!(await this.cartRepo.deleteItem(cartId, itemId))) {
       throw new NotFoundError('Cart item not found');
     }
+    return this.cartRepo.getHydratedCart(identity);
+  }
+
+  async applyCoupon(identity: CartIdentity, code: string): Promise<CartEntity> {
+    const cartId = await this.cartRepo.findCartId(identity);
+    if (!cartId) throw new BadRequestError('Your cart is empty');
+    if (!(await this.couponRepo.findByCode(code))) throw new BadRequestError(INVALID_COUPON);
+
+    return runTransaction(async (tx) => {
+      await this.cartRepo.lockCart(cartId, tx);
+      await this.cartRepo.setCoupon(cartId, code, tx);
+      const cart = await this.cartRepo.getHydratedCart(identity, tx);
+      if (cart.items.length === 0) throw new BadRequestError('Your cart is empty');
+      // Undoes the change, so a coupon that was working stays.
+      if (cart.coupon?.problem) throw new BadRequestError(cart.coupon.problem);
+      return cart;
+    });
+  }
+
+  async removeCoupon(identity: CartIdentity): Promise<CartEntity> {
+    const cartId = await this.cartRepo.findCartId(identity);
+    if (cartId) await this.cartRepo.setCoupon(cartId, null);
     return this.cartRepo.getHydratedCart(identity);
   }
 
@@ -123,16 +142,20 @@ export class CartService implements ICartService {
             tx,
           );
         }
+        await this.cartRepo.moveCoupon(guestCartId, cartId, tx);
         await this.cartRepo.deleteCart(guestCartId, tx);
       });
     }
     return this.cartRepo.getHydratedCart(identity);
   }
 
-  private assertAvailable(wanted: number, stock: number): void {
+  private assertAvailable(wanted: number, stock: number, size: string | null): void {
     if (wanted <= stock) return;
+    const what = size ? `Size ${size}` : 'This product';
     throw new ConflictError(
-      stock > 0 ? `Only ${stock} left in stock` : 'This product is out of stock',
+      stock > 0
+        ? `Only ${stock} left in ${size ? `size ${size}` : 'stock'}`
+        : `${what} is out of stock`,
       { availableStock: stock },
     );
   }

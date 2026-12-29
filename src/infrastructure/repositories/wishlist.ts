@@ -1,13 +1,13 @@
 import type { IWishlistRepository } from '../../domain/repositories/IWishlistRepository';
 import type { ProductEntity } from '../../domain/types/catalog';
 import { prisma } from '../prisma';
-import { mapProduct, ON_SHELF, WITH_CATEGORY } from './product';
+import { mapProduct, ON_SHELF, WITH_DETAILS } from './product';
 
 export class WishlistRepository implements IWishlistRepository {
   async findProducts(userId: string): Promise<ProductEntity[]> {
     const rows = await prisma.wishlistItem.findMany({
       where: { userId, product: ON_SHELF },
-      include: { product: { include: WITH_CATEGORY } },
+      include: { product: { include: WITH_DETAILS } },
       orderBy: { createdAt: 'desc' },
     });
     return rows.map((row) => mapProduct(row.product));

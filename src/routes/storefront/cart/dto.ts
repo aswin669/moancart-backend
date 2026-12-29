@@ -18,6 +18,10 @@ export const updateCartItemQtyBodySchema = z.object({ qty: qtySchema });
 
 export const cartItemIdParamSchema = z.object({ itemId: z.string().cuid() });
 
+export const applyCouponBodySchema = z.object({
+  code: z.string().trim().min(1, 'Enter a code').max(40, 'This code is not valid').toUpperCase(),
+});
+
 /** Knowing the id is what gives access to a guest cart, so short ones are refused. */
 export const guestIdSchema = z
   .string()

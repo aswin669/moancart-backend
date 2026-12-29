@@ -1,6 +1,7 @@
 import { prisma } from '../../src/infrastructure/prisma';
 
 export async function resetDatabase(): Promise<void> {
+  await prisma.review.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.orderItem.deleteMany();
   await prisma.order.deleteMany();
@@ -8,6 +9,7 @@ export async function resetDatabase(): Promise<void> {
   await prisma.cartItem.deleteMany();
   await prisma.cart.deleteMany();
   await prisma.refreshToken.deleteMany();
+  await prisma.coupon.deleteMany();
   await prisma.user.deleteMany();
   await prisma.banner.deleteMany();
   await prisma.product.deleteMany();

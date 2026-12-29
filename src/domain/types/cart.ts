@@ -21,10 +21,19 @@ export interface CartItemEntity {
   };
 }
 
+export interface CartCouponEntity {
+  id: string;
+  code: string;
+  /** Why it takes nothing off at the moment, or null when it does. */
+  problem: string | null;
+}
+
 export interface CartEntity {
   items: CartItemEntity[];
   itemCount: number;
   subtotal: number;
+  coupon: CartCouponEntity | null;
+  discount: number;
   shippingFee: number;
   total: number;
 }

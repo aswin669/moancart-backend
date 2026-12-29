@@ -11,6 +11,7 @@ import { LIMITS } from '../../../middleware/rateLimits';
 import { parseOrThrow } from '../../../utils/validation';
 import {
   addCartItemBodySchema,
+  applyCouponBodySchema,
   cartItemIdParamSchema,
   guestIdSchema,
   updateCartItemQtyBodySchema,
@@ -115,6 +116,35 @@ const storefrontCartController: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const cart = await fastify.di.cartService.clearCart(resolveCartIdentity(request));
+      return reply.status(200).send({ status: 'success', data: cart });
+    },
+  );
+
+  fastify.post(
+    '/coupon',
+    {
+      config: LIMITS.coupon,
+      preHandler: [optionalAuth],
+      schema: { tags: ['Storefront Cart'], summary: 'Use a coupon code' },
+    },
+    async (request, reply) => {
+      const body = parseOrThrow(applyCouponBodySchema, request.body, 'Enter a code');
+      const cart = await fastify.di.cartService.applyCoupon(
+        resolveCartIdentity(request),
+        body.code,
+      );
+      return reply.status(200).send({ status: 'success', data: cart });
+    },
+  );
+
+  fastify.delete(
+    '/coupon',
+    {
+      preHandler: [optionalAuth],
+      schema: { tags: ['Storefront Cart'], summary: 'Take the coupon off' },
+    },
+    async (request, reply) => {
+      const cart = await fastify.di.cartService.removeCoupon(resolveCartIdentity(request));
       return reply.status(200).send({ status: 'success', data: cart });
     },
   );

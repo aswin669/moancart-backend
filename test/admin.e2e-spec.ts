@@ -72,7 +72,7 @@ describe('Admin', () => {
     image: '/products/x.webp',
     gallery: [],
     specs: { Fabric: 'Cotton' },
-    sizes: ['M', 'L', 'M'],
+    sizes: [],
     ...data,
   });
 
@@ -94,6 +94,12 @@ describe('Admin', () => {
       ['post', '/banners'],
       ['patch', `/banners/${id}`],
       ['delete', `/banners/${id}`],
+      ['get', '/coupons'],
+      ['post', '/coupons'],
+      ['patch', `/coupons/${id}`],
+      ['delete', `/coupons/${id}`],
+      ['get', '/reviews'],
+      ['patch', `/reviews/${id}`],
       ['get', '/orders'],
       ['get', '/orders/X'],
       ['patch', '/orders/X/status'],
@@ -158,7 +164,6 @@ describe('Admin', () => {
     const first = (await post('/products', newProduct()).expect(201)).body.data;
     expect(first).toMatchObject({
       slug: 'blue-check-shirt',
-      sizes: ['M', 'L'],
       description: null,
       status: 'Active',
     });
@@ -190,10 +195,37 @@ describe('Admin', () => {
     const product = await createProduct(categoryId, { stock: 10 });
     await placeOrder(product.id, 3);
     const stale = await patch(`/products/${product.id}`, { stock: 20, expectedStock: 10 }).expect(409);
-    expect(stale.body.details).toEqual({ stock: 7 });
+    expect(stale.body.details).toEqual({ stock: 7, sizes: [] });
     expect(await stockOf(product.id)).toBe(7);
     await patch(`/products/${product.id}`, { stock: 20, expectedStock: 7 }).expect(200);
     expect(await stockOf(product.id)).toBe(20);
+  });
+
+  it('sizes: each has its stock, and sales made meanwhile are not overwritten', async () => {
+    const sizes = [{ name: 'M', stock: 2 }, { name: 'L', stock: 3 }];
+    await post('/products', newProduct({ sizes: [...sizes, { name: 'm', stock: 1 }] })).expect(400);
+    await post('/products', newProduct({ stock: undefined })).expect(400);
+    const product = (await post('/products', newProduct({ sizes })).expect(201)).body.data;
+    expect(product).toMatchObject({ sizes, stock: 5 });
+    await patch(`/products/${product.id}`, { stock: 50 }).expect(400);
+
+    // One M sold and one L returned: the total is the same, the sizes are not.
+    await prisma.productSize.updateMany({ where: { productId: product.id, size: 'M' }, data: { stock: 1 } });
+    await prisma.productSize.updateMany({ where: { productId: product.id, size: 'L' }, data: { stock: 4 } });
+    const next = [{ name: 'XL', stock: 7 }, { name: 'M', stock: 0 }];
+    const stale = await patch(`/products/${product.id}`, { sizes: next, expectedSizes: sizes }).expect(409);
+    const now = [{ name: 'M', stock: 1 }, { name: 'L', stock: 4 }];
+    expect(stale.body.details).toEqual({ stock: 5, sizes: now });
+    const saved = await patch(`/products/${product.id}`, { sizes: next, expectedSizes: now }).expect(200);
+    expect(saved.body.data).toMatchObject({ sizes: next, stock: 7 });
+
+    const low = (await get('/products?stock=low&limit=100').expect(200)).body.data;
+    expect(low.map((p: { id: string }) => p.id)).toContain(product.id);
+    const { lowStock } = (await get('/dashboard').expect(200)).body.data;
+    expect(lowStock).toContainEqual(expect.objectContaining({ id: product.id, soldOutSizes: ['M'] }));
+
+    const without = await patch(`/products/${product.id}`, { sizes: [] }).expect(200);
+    expect(without.body.data).toMatchObject({ sizes: [], stock: 7 });
   });
 
   it('categories: hidden ones leave the shop, used ones cannot be deleted', async () => {

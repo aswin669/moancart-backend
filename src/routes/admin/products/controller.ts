@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 
+import type { AdminProductEntity } from '../../../domain/types/admin';
 import { logActivity } from '../../../middleware/activity';
 import { requireArea } from '../../../middleware/auth';
 import { changesBetween } from '../../../utils/changes';
@@ -27,6 +28,13 @@ const LOGGED_FIELDS = [
   'specs',
   'sizes',
 ] as const;
+
+/** As it is written in the activity log. */
+const logged = (product: AdminProductEntity) => ({
+  ...product,
+  categoryName: product.category.name,
+  sizes: product.sizes.map((size) => `${size.name}: ${size.stock}`),
+});
 
 const docs = (summary: string) => ({
   schema: { tags: ['Admin Products'], security: [{ bearerAuth: [] }], summary },
@@ -76,8 +84,8 @@ const adminProductsController: FastifyPluginAsync = async (fastify) => {
     const before = await fastify.di.adminProductService.getById(params.id);
     const updated = await fastify.di.adminProductService.update(params.id, body);
     const changes = changesBetween(
-      { ...before, categoryName: before.category.name },
-      { ...updated, categoryName: updated.category.name },
+      logged(before),
+      logged(updated),
       LOGGED_FIELDS,
     );
     if (changes.length) {

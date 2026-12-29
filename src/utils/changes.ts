@@ -5,6 +5,7 @@ const MAX_LENGTH = 300;
 function asText(value: unknown): string {
   let text: string;
   if (value === null || value === undefined) text = '';
+  else if (value instanceof Date) text = value.toISOString();
   else if (Array.isArray(value)) text = value.join(', ');
   else if (typeof value === 'object') {
     text = Object.entries(value)

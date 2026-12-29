@@ -5,6 +5,9 @@ export interface CreateOrderData {
   orderNumber: string;
   userId: string;
   subtotal: number;
+  discount: number;
+  couponId: string | null;
+  couponCode: string | null;
   shippingFee: number;
   total: number;
   address: ShippingAddress;

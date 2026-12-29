@@ -7,10 +7,12 @@ import type { IUserRepository } from '../domain/repositories/IUserRepository';
 import type { IAdminAuthService } from '../domain/services/IAdminAuthService';
 import type { IAdminBannerService } from '../domain/services/IAdminBannerService';
 import type { IAdminCategoryService } from '../domain/services/IAdminCategoryService';
+import type { IAdminCouponService } from '../domain/services/IAdminCouponService';
 import type { IAdminCustomerService } from '../domain/services/IAdminCustomerService';
 import type { IAdminDashboardService } from '../domain/services/IAdminDashboardService';
 import type { IAdminOrderService } from '../domain/services/IAdminOrderService';
 import type { IAdminProductService } from '../domain/services/IAdminProductService';
+import type { IAdminReviewService } from '../domain/services/IAdminReviewService';
 import type { IAdminTeamService } from '../domain/services/IAdminTeamService';
 import type { ICartService } from '../domain/services/ICartService';
 import type { ICustomerAuthService } from '../domain/services/ICustomerAuthService';
@@ -18,6 +20,7 @@ import type { IMediaStorageService } from '../domain/services/IMediaStorageServi
 import type { IMailService } from '../domain/services/IMailService';
 import type { INotificationService } from '../domain/services/INotificationService';
 import type { IOrderService } from '../domain/services/IOrderService';
+import type { IReviewService } from '../domain/services/IReviewService';
 import type { IStorefrontCategoryService } from '../domain/services/IStorefrontCategoryService';
 import type { IStorefrontHomeService } from '../domain/services/IStorefrontHomeService';
 import type { IStorefrontProductService } from '../domain/services/IStorefrontProductService';
@@ -26,10 +29,12 @@ import type { JwtPayload } from '../middleware/auth';
 import { AdminAuthService } from '../routes/admin/auth/service';
 import { AdminBannerService } from '../routes/admin/banners/service';
 import { AdminCategoryService } from '../routes/admin/categories/service';
+import { AdminCouponService } from '../routes/admin/coupons/service';
 import { AdminCustomerService } from '../routes/admin/customers/service';
 import { AdminDashboardService } from '../routes/admin/dashboard/service';
 import { AdminOrderService } from '../routes/admin/orders/service';
 import { AdminProductService } from '../routes/admin/products/service';
+import { AdminReviewService } from '../routes/admin/reviews/service';
 import { AdminTeamService } from '../routes/admin/team/service';
 import { CustomerAuthService } from '../routes/storefront/auth/service';
 import { CartService } from '../routes/storefront/cart/service';
@@ -38,10 +43,12 @@ import { StorefrontHomeService } from '../routes/storefront/home/service';
 import { NotificationService } from '../routes/storefront/notifications/service';
 import { OrderService } from '../routes/storefront/orders/service';
 import { StorefrontProductService } from '../routes/storefront/products/service';
+import { ReviewService } from '../routes/storefront/reviews/service';
 import { WishlistService } from '../routes/storefront/wishlist/service';
 import { CloudinaryMediaStorageService } from '../services/CloudinaryMediaStorageService';
 import { CustomerMailer } from '../services/CustomerMailer';
 import { LocalMediaStorageService } from '../services/LocalMediaStorageService';
+import { storeCurrency } from '../utils/money';
 import { AdminActivityRepository } from './repositories/adminActivity';
 import { AdminCatalogRepository } from './repositories/adminCatalog';
 import { AdminRefreshTokenRepository } from './repositories/adminRefreshToken';
@@ -50,11 +57,13 @@ import { AdminUserRepository } from './repositories/adminUser';
 import { BannerRepository } from './repositories/banner';
 import { CartRepository } from './repositories/cart';
 import { CategoryRepository } from './repositories/category';
+import { CouponRepository } from './repositories/coupon';
 import { NotificationRepository } from './repositories/notification';
 import { OrderRepository } from './repositories/order';
 import { PasswordResetTokenRepository } from './repositories/passwordResetToken';
 import { ProductRepository } from './repositories/product';
 import { RefreshTokenRepository } from './repositories/refreshToken';
+import { ReviewRepository } from './repositories/review';
 import { UserRepository } from './repositories/user';
 import { WishlistRepository } from './repositories/wishlist';
 
@@ -73,13 +82,16 @@ export interface DiContainer {
   wishlistService: IWishlistService;
   orderService: IOrderService;
   notificationService: INotificationService;
+  reviewService: IReviewService;
   adminAuthService: IAdminAuthService;
   adminBannerService: IAdminBannerService;
   adminCategoryService: IAdminCategoryService;
+  adminCouponService: IAdminCouponService;
   adminCustomerService: IAdminCustomerService;
   adminDashboardService: IAdminDashboardService;
   adminOrderService: IAdminOrderService;
   adminProductService: IAdminProductService;
+  adminReviewService: IAdminReviewService;
   adminTeamService: IAdminTeamService;
   mediaStorageService: IMediaStorageService;
 }
@@ -113,6 +125,8 @@ export function registerDi(
   const refreshTokenRepo = new RefreshTokenRepository();
   const categoryRepo = new CategoryRepository();
   const productRepo = new ProductRepository();
+  const couponRepo = new CouponRepository();
+  const reviewRepo = new ReviewRepository();
   const bannerRepo = new BannerRepository();
   const cartRepo = new CartRepository();
   const wishlistRepo = new WishlistRepository();
@@ -129,7 +143,7 @@ export function registerDi(
     {
       name: process.env.STORE_NAME || 'MoanCart',
       siteUrl: (process.env.SITE_URL || 'http://localhost:3000').replace(/\/$/, ''),
-      currency: process.env.CURRENCY || 'INR',
+      currency: storeCurrency(),
     },
   );
 
@@ -151,7 +165,7 @@ export function registerDi(
     storefrontHomeService: new StorefrontHomeService(bannerRepo, categoryRepo, productRepo),
     storefrontCategoryService: new StorefrontCategoryService(categoryRepo),
     storefrontProductService: new StorefrontProductService(productRepo),
-    cartService: new CartService(cartRepo, productRepo),
+    cartService: new CartService(cartRepo, productRepo, couponRepo),
     wishlistService: new WishlistService(wishlistRepo, productRepo),
     orderService: new OrderService(
       orderRepo,
@@ -162,6 +176,7 @@ export function registerDi(
       mailer,
     ),
     notificationService: new NotificationService(notificationRepo),
+    reviewService: new ReviewService(reviewRepo, productRepo),
     adminAuthService: new AdminAuthService(
       adminUserRepo,
       adminRefreshTokenRepo,
@@ -169,6 +184,7 @@ export function registerDi(
     ),
     adminBannerService: new AdminBannerService(adminCatalogRepo),
     adminCategoryService: new AdminCategoryService(adminCatalogRepo),
+    adminCouponService: new AdminCouponService(couponRepo),
     adminCustomerService: new AdminCustomerService(adminSalesRepo),
     adminDashboardService: new AdminDashboardService(
       adminSalesRepo,
@@ -182,6 +198,7 @@ export function registerDi(
       mailer,
     ),
     adminProductService: new AdminProductService(adminCatalogRepo),
+    adminReviewService: new AdminReviewService(reviewRepo),
     adminTeamService: new AdminTeamService(adminUserRepo, adminRefreshTokenRepo),
     mediaStorageService: mediaStorage(options.uploadDir),
   });

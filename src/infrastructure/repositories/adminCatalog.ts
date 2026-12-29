@@ -4,6 +4,7 @@ import type {
   AdminProductFilter,
   BannerData,
   CategoryData,
+  ExpectedStock,
   IAdminCatalogRepository,
   ProductData,
 } from '../../domain/repositories/IAdminCatalogRepository';
@@ -12,15 +13,25 @@ import type {
   AdminCategoryEntity,
   AdminProductEntity,
 } from '../../domain/types/admin';
+import type { ProductSizeEntity } from '../../domain/types/catalog';
 import { LOW_STOCK } from '../../utils/stock';
+import { runTransaction } from '../../utils/transaction';
 import { prisma } from '../prisma';
-import { mapProduct, type ProductRow, WITH_CATEGORY } from './product';
+import { lockProduct, mapProduct, type ProductRow, WITH_DETAILS } from './product';
 
 const WITH_COUNT = {
   _count: { select: { products: true } },
 } satisfies Prisma.CategoryInclude;
 
 type CategoryRow = Prisma.CategoryGetPayload<{ include: typeof WITH_COUNT }>;
+
+/** Few left in all, or one of the sizes sold out. */
+export const RUNNING_LOW = {
+  OR: [{ stock: { lte: LOW_STOCK } }, { sizes: { some: { stock: 0 } } }],
+} satisfies Prisma.ProductWhereInput;
+
+const sizeRows = (sizes: ProductSizeEntity[]) =>
+  sizes.map(({ name, stock }, position) => ({ size: name, stock, position }));
 
 function mapAdminProduct(row: ProductRow): AdminProductEntity {
   return { ...mapProduct(row), status: row.status };
@@ -62,7 +73,7 @@ function productWhere(filter: AdminProductFilter): Prisma.ProductWhereInput {
   if (filter.categoryId) where.categoryId = filter.categoryId;
   if (filter.status) where.status = filter.status;
   if (filter.stock === 'out') where.stock = 0;
-  if (filter.stock === 'low') where.stock = { lte: LOW_STOCK };
+  if (filter.stock === 'low') where.AND = RUNNING_LOW;
   return where;
 }
 
@@ -73,7 +84,7 @@ export class AdminCatalogRepository implements IAdminCatalogRepository {
   ): Promise<AdminProductEntity[]> {
     const rows = await prisma.product.findMany({
       where: productWhere(filter),
-      include: WITH_CATEGORY,
+      include: WITH_DETAILS,
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       ...options,
     });
@@ -85,26 +96,47 @@ export class AdminCatalogRepository implements IAdminCatalogRepository {
   }
 
   async findProductById(id: string): Promise<AdminProductEntity | null> {
-    const row = await prisma.product.findUnique({ where: { id }, include: WITH_CATEGORY });
+    const row = await prisma.product.findUnique({ where: { id }, include: WITH_DETAILS });
     return row ? mapAdminProduct(row) : null;
   }
 
   async createProduct(data: ProductData & { slug: string }): Promise<AdminProductEntity> {
+    const { sizes, ...product } = data;
     return mapAdminProduct(
-      await prisma.product.create({ data, include: WITH_CATEGORY }),
+      await prisma.product.create({
+        data: { ...product, sizes: { create: sizeRows(sizes) } },
+        include: WITH_DETAILS,
+      }),
     );
   }
 
   async updateProduct(
     id: string,
     data: Partial<ProductData>,
-    expectedStock?: number,
+    expected: ExpectedStock = {},
   ): Promise<AdminProductEntity | null> {
-    const { count } = await prisma.product.updateMany({
-      where: { id, ...(expectedStock !== undefined ? { stock: expectedStock } : {}) },
-      data,
+    const { sizes, ...product } = data;
+    return runTransaction(async (tx) => {
+      await lockProduct(id, tx);
+      const row = await tx.product.findUnique({ where: { id }, include: WITH_DETAILS });
+      if (!row) return null;
+      if (expected.stock !== undefined && expected.stock !== row.stock) return null;
+      if (
+        expected.sizes &&
+        JSON.stringify(sizeRows(expected.sizes)) !==
+          JSON.stringify(sizeRows(mapProduct(row).sizes))
+      ) {
+        return null;
+      }
+      if (sizes) await tx.productSize.deleteMany({ where: { productId: id } });
+      return mapAdminProduct(
+        await tx.product.update({
+          where: { id },
+          data: { ...product, ...(sizes ? { sizes: { create: sizeRows(sizes) } } : {}) },
+          include: WITH_DETAILS,
+        }),
+      );
     });
-    return count === 1 ? this.findProductById(id) : null;
   }
 
   async deleteProduct(id: string): Promise<void> {

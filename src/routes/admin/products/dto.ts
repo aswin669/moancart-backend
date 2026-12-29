@@ -16,6 +16,17 @@ export const adminProductListQuerySchema = z.object({
   stock: z.enum(['low', 'out']).optional(),
 });
 
+const stockSchema = z
+  .number()
+  .int('Stock must be a whole number')
+  .min(0, 'Stock cannot be negative')
+  .max(1_000_000, 'This stock is too high');
+
+const sizeSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name for each size').max(40, 'This size is too long'),
+  stock: stockSchema,
+});
+
 const productFields = z.object({
   categoryId: z.string().cuid('Choose a category'),
   name: z.string().trim().min(1, 'Enter a name').max(200, 'This name is too long'),
@@ -23,7 +34,7 @@ const productFields = z.object({
   description: optionalText(5000),
   price: priceSchema,
   oldPrice: priceSchema.nullable(),
-  stock: z.number().int('Stock must be a whole number').min(0, 'Stock cannot be negative').max(1_000_000),
+  stock: stockSchema,
   status: statusSchema,
   isDeal: z.boolean(),
   isFeatured: z.boolean(),
@@ -34,14 +45,22 @@ const productFields = z.object({
     .record(z.string().trim().min(1).max(60), z.string().trim().min(1).max(300))
     .refine((v) => Object.keys(v).length <= 30, 'Add at most 30 details'),
   sizes: z
-    .array(z.string().trim().min(1).max(40))
+    .array(sizeSchema)
     .max(30, 'Add at most 30 sizes')
-    .transform((v) => [...new Set(v)]),
+    .refine(
+      (v) => new Set(v.map((size) => size.name.toLowerCase())).size === v.length,
+      'Each size can be listed only once',
+    ),
 });
 
-export const createProductBodySchema = productFields.partial({ sku: true, video: true });
+export const createProductBodySchema = productFields.partial({
+  sku: true,
+  video: true,
+  stock: true,
+});
 
 export const updateProductBodySchema = productFields.partial().extend({
   /** The stock the form was opened with. */
   expectedStock: z.number().int().min(0).optional(),
+  expectedSizes: z.array(sizeSchema).optional(),
 });

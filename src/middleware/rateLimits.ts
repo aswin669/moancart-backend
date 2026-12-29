@@ -23,6 +23,9 @@ export const LIMITS = {
   refresh: limit(120, '1 minute'),
   placeOrder: limit(20, '1 minute'),
   shopping: limit(120, '1 minute'),
+  /** Stops guessing codes. */
+  coupon: limit(20, '10 minutes'),
+  review: limit(20, '10 minutes'),
 } as const;
 
 function bodyEmail(request: FastifyRequest): string {

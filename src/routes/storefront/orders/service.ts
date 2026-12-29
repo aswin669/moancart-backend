@@ -47,6 +47,7 @@ export class OrderService implements IOrderService {
     const placed = await runTransaction(async (tx) => {
       // A second tap on "Place order" waits here, then finds an empty cart.
       await this.cartRepo.lockCart(cartId, tx);
+      await this.cartRepo.lockCoupon(cartId, tx);
       const cart = await this.cartRepo.getHydratedCart(identity, tx);
       if (cart.items.length === 0) throw new BadRequestError('Your cart is empty');
       if (cart.total !== input.expectedTotal) throw new PriceChangedError(cart.total);
@@ -56,20 +57,24 @@ export class OrderService implements IOrderService {
       for (const item of byProduct) {
         const taken =
           item.availableStock > 0 &&
-          (await this.productRepo.takeStock(item.productId, item.qty, tx));
+          (await this.productRepo.takeStock(item.productId, item.size, item.qty, tx));
         if (!taken) {
           throw new ConflictError(
-            `Not enough stock for ${item.product.name}. Please update your cart.`,
+            `Not enough stock for ${item.product.name}${item.size ? `, size ${item.size}` : ''}. Please update your cart.`,
             { productId: item.productId },
           );
         }
       }
 
+      const coupon = cart.coupon && !cart.coupon.problem ? cart.coupon : null;
       const order = await this.orderRepo.create(
         {
           orderNumber: newOrderNumber(),
           userId,
           subtotal: cart.subtotal,
+          discount: cart.discount,
+          couponId: coupon?.id ?? null,
+          couponCode: coupon?.code ?? null,
           shippingFee: cart.shippingFee,
           total: cart.total,
           address: input.address,

@@ -12,6 +12,8 @@ const activityQuerySchema = z.object({
       'auth',
       'products',
       'categories',
+      'reviews',
+      'coupons',
       'banners',
       'orders',
       'customers',

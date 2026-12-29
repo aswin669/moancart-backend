@@ -109,6 +109,12 @@ export interface DashboardData {
   pendingOrders: number;
   customers: number;
   daily: DailySales[];
-  lowStock: Array<{ id: string; name: string; image: string; stock: number }>;
+  lowStock: Array<{
+    id: string;
+    name: string;
+    image: string;
+    stock: number;
+    soldOutSizes: string[];
+  }>;
   recentOrders: AdminOrderEntity[];
 }

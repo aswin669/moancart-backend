@@ -22,6 +22,7 @@ export async function returnOrderStock(
     (a.productId ?? '') < (b.productId ?? '') ? -1 : 1,
   );
   for (const item of byProduct) {
-    if (item.productId) await productRepo.returnStock(item.productId, item.qty, tx);
+    if (!item.productId) continue;
+    await productRepo.returnStock(item.productId, item.size, item.qty, tx);
   }
 }

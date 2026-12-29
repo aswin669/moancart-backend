@@ -32,8 +32,9 @@ Running the seed again resets the demo products (prices and stock included).
 | `/api/home` | Banners, categories, deals, featured, new arrivals |
 | `/api/categories`, `/api/categories/:slug` | Categories |
 | `/api/products`, `/api/products/:slug` | Search, filter, sort, page; product details |
+| `/api/reviews`, `/api/reviews/mine` | Reviews of a product; customers write them once it is delivered |
 | `/api/auth/*` | Register, login, refresh, logout, `me`, forgotten password |
-| `/api/cart/*` | Guest (`x-cart-id`) or customer cart, `merge` after sign-in |
+| `/api/cart/*` | Guest (`x-cart-id`) or customer cart, `merge` after sign-in, `coupon` |
 | `/api/wishlist`, `/api/wishlist/toggle` | Wishlist |
 | `/api/orders`, `/:orderNumber`, `/:orderNumber/cancel` | Cash on delivery orders |
 | `/api/notifications` | Messages |
@@ -45,6 +46,8 @@ Admins only (`/api/admin/...`):
 | `auth/*` | Login, refresh, logout, change password |
 | `dashboard` | Sales per day, new orders, low stock |
 | `products`, `categories`, `banners` | List, add, change, delete |
+| `coupons` | Codes for a percentage or an amount off, with limits and dates |
+| `reviews`, `reviews/:id` | Look through reviews, hide them or show them again |
 | `orders`, `orders/:orderNumber/status` | Orders and their next step; cancelling returns the stock |
 | `customers`, `customers/:id/status` | Customers, block and unblock |
 | `notifications` | Messages for everyone |
@@ -52,7 +55,9 @@ Admins only (`/api/admin/...`):
 | `activity` | Owners only: who did what, and when |
 | `upload`, `upload/video` | JPG, PNG or WebP picture up to 5 MB; MP4 or WebM video up to 50 MB |
 
-Roles: `OWNER` (everything), `MANAGER` (all but team and activity), `ORDERS` (orders, looking at customers), `CATALOG` (products, categories, banners, messages). What each may do is in `src/utils/permissions.ts`. `pnpm admin:create` makes an owner.
+Roles: `OWNER` (everything), `MANAGER` (all but team and activity), `ORDERS` (orders, looking at customers), `CATALOG` (products, categories, reviews, banners, coupons, messages). What each may do is in `src/utils/permissions.ts`. `pnpm admin:create` makes an owner.
+
+A product with sizes has a stock for each size (`product_sizes`); `products.stock` is always their sum. A coupon counts as used while its order is not cancelled, so cancelling gives it back.
 
 ## Structure
 
